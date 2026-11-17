@@ -3,6 +3,7 @@ import { animFromName, APNG_LIBRARY, APNG_LOGO_RECT, buildApngUnit, clampSplit, 
 import { initAssembler } from './assembler.js';
 import { EK, Eraser } from './eraser.js';
 import { createGifWriter, createPaletteBuilder } from './gif.js';
+import { cleanLayerOpts, createLayerEditor, createLayerState, layersForBuild } from './layers.js';
 import { Parser } from './parser.js';
 import { Renderer } from './renderer.js';
 import { buildSamUnit, reduceSamSequence } from './sam.js';
@@ -1361,6 +1362,10 @@ const apngEls = {
     info: document.getElementById('apngInfo'),
     save: document.getElementById('apngSave'),
     id: document.getElementById('apngId'),
+    pieces: document.getElementById('apngPieces'),
+    gap: document.getElementById('apngGap'),
+    layers: document.getElementById('apngLayers'),
+    layerEdit: document.getElementById('apngLayerEdit'),
     defaultPick: document.getElementById('apngDefault'),
     splitBox: document.getElementById('apngSplitBox'),
     strip: document.getElementById('apngStrip'),
@@ -1438,6 +1443,11 @@ state.apngDefDec = null;
 state.apngAnchors = {};
 state.apngSizes = {};
 
+// due strati (personaggio / effetti): correzioni a mano e scelte della regola automatica; fotogrammi decodificati per l'editor
+state.apngLayers = createLayerState();
+state.apngAnims = [];
+state.apngDecCache = null;
+
 try {
 
     const v = JSON.parse(localStorage.getItem(APNG_PREF_KEY) || 'null');
@@ -1446,15 +1456,28 @@ try {
 
         if (typeof v.links === 'string') apngEls.links.value = v.links;
         if (typeof v.proxy === 'string') apngEls.proxy.value = v.proxy;
+        if (typeof v.pieces === 'boolean') apngEls.pieces.checked = v.pieces;
+        if (Number.isFinite(v.gap)) apngEls.gap.value = Math.max(0, Math.min(12, Math.floor(v.gap)));
+        if (typeof v.layers === 'boolean') apngEls.layers.checked = v.layers;
+        if (v.lopts) Object.assign(state.apngLayers.opts, cleanLayerOpts(v.lopts));
     }
 
 } catch (e) { /* ignoro */ }
+
+// quanti pixel di distanza tengono ancora unite due isole (0 = solo quelle che si toccano)
+const apngGapValue = () => Math.max(0, Math.min(12, Math.floor(Number(apngEls.gap.value)) || 0));
+
+// null = un pezzo per fotogramma; altrimenti si divide in pezzi per isole
+const apngPiecesOpt = () => (apngEls.pieces.checked ? { gap: apngGapValue(), min: 4 } : null);
+
+// null = un solo disegno per fotogramma; altrimenti personaggio ed effetti in due strati (layers.js)
+const apngLayersOpt = () => (apngEls.layers.checked ? layersForBuild(state.apngLayers) : null);
 
 function apngSavePrefs() {
 
     try {
 
-        localStorage.setItem(APNG_PREF_KEY, JSON.stringify({ links: apngEls.links.value, proxy: apngEls.proxy.value.trim() }));
+        localStorage.setItem(APNG_PREF_KEY, JSON.stringify({ links: apngEls.links.value, proxy: apngEls.proxy.value.trim(), pieces: apngEls.pieces.checked, gap: apngGapValue(), layers: apngEls.layers.checked, lopts: state.apngLayers.opts }));
 
     } catch (e) { /* ignoro */ }
 }
@@ -1519,6 +1542,9 @@ function apngRefresh() {
 
     // i tagli del default si vedono solo finche' l'unita' viene da un default
     apngEls.splitBox.hidden = !(state.imported && state.apngDefaultFile && state.apngDefDec && state.apngSplit);
+
+    // l'editor dei due strati serve i fotogrammi decodificati dell'ultima importazione
+    apngEls.layerEdit.disabled = !(state.imported && state.apngAnims.length);
 }
 
 // quali file di un gruppo sono APNG (o PNG con il nome di un'animazione, senza CGG / CGS / .sam)
@@ -1552,8 +1578,12 @@ async function loadApngFiles(files, extraNotes = [], opts = {}) {
 
         const found = {};
 
-        // ogni file si legge una volta sola
-        const decCache = new Map();
+        // ogni file si legge una volta sola (con opts.reuse anche tra un'importazione e l'altra: piedi, logo e file non cambiano)
+        const decCache = (opts.reuse && state.apngDecCache) ? state.apngDecCache : new Map();
+
+        state.apngDecCache = decCache;
+
+        if (!opts.keep) state.apngLayers.edits.clear();
 
         const decodeOne = async (f) => {
 
@@ -1629,17 +1659,17 @@ async function loadApngFiles(files, extraNotes = [], opts = {}) {
 
             if (found[a]) {
 
-                anims.push({ name: a, dec: await decodeOne(found[a]) });
+                anims.push({ name: a, src: a, dec: await decodeOne(found[a]) });
 
             } else if (sliced && sliced[a] && sliced[a].frames.length) {
 
-                anims.push({ name: a, dec: sliced[a] });
+                anims.push({ name: a, src: 'D', dec: sliced[a] });
             }
         }
 
         if (!anims.length) throw new Error('nessun fotogramma da importare');
 
-        const unit = buildApngUnit(anims, TICK_MS, apngFeetFor);
+        const unit = buildApngUnit(anims, TICK_MS, apngFeetFor, apngPiecesOpt(), apngLayersOpt());
 
         // per rifare l'importazione (piedi, logo, tagli) senza chiedere di nuovo i file
         state.apngDefaultFile = needDefault ? found.default : null;
@@ -1648,6 +1678,7 @@ async function loadApngFiles(files, extraNotes = [], opts = {}) {
         state.apngFiles = Object.values(found);
         state.apngAnchors = unit.anchors;
         state.apngSizes = unit.sizes;
+        state.apngAnims = anims;
 
         if (!opts.keep) state.apngNudge = {};
 
@@ -1760,7 +1791,10 @@ async function loadApngFiles(files, extraNotes = [], opts = {}) {
                             : ''
                 ].filter(Boolean);
             })() : []),
-            `${unit.cellCount} disegni diversi sul foglio`,
+            ...(unit.layerStats ? [`🎭 Due strati: effetti separati in ${unit.layerStats.withFx} di ${unit.layerStats.frames} fotogrammi${unit.layerStats.withFx ? '' : ' (nessuna luce trovata: abbassa «luce = più trasparente di…» o segna gli effetti col pennello)'} · «Correggi…» per ritoccare con pennello e bacchetta`] : []),
+            apngEls.pieces.checked
+                ? `✂ ${unit.pieceStats.total} pezzi in ${unit.pieceStats.rows} fotogrammi (fino a ${unit.pieceStats.max} per fotogramma) · ${unit.cellCount} pezzi diversi sul foglio`
+                : `${unit.cellCount} disegni diversi sul foglio`,
             ...(() => {
 
                 const lib = sizes.some(([, z]) => apngIsLibrary(z.w, z.h)) && apngPos.preset;
@@ -1941,7 +1975,7 @@ async function apngApplySplit(next) {
 
     state.apngSplit = { ...clampSplit(next, state.apngDefDec.frames.length), user: true };
 
-    await apngReimport([], { splitEdit: true });
+    await apngReimport([], { splitEdit: true, reuse: true });
 }
 
 apngEls.strip.addEventListener('click', (ev) => {
@@ -2039,6 +2073,48 @@ apngEls.fetch.addEventListener('click', async () => {
 
 apngEls.proxy.addEventListener('change', apngSavePrefs);
 
+// dividi in pezzi: si rifa l'importazione con gli stessi file
+for (const el of [apngEls.pieces, apngEls.gap]) {
+
+    el.addEventListener('change', async () => {
+
+        apngEls.gap.value = apngGapValue();
+
+        apngSavePrefs();
+
+        if (state.apngFiles.length) await apngReimport([], { reuse: true });
+    });
+}
+
+// due strati: acceso / spento si rifa l'importazione (senza rileggere i file); "Correggi…" apre l'editor
+apngEls.layers.addEventListener('change', async () => {
+
+    apngSavePrefs();
+
+    if (state.apngFiles.length) await apngReimport([], { reuse: true });
+});
+
+const layerEditor = createLayerEditor({
+    L: state.apngLayers,
+    getAnims: () => state.apngAnims,
+    getAnchor: (name) => state.apngAnchors[name] || null,
+    onApply: async () => {
+
+        apngEls.layers.checked = true;
+
+        apngSavePrefs();
+
+        await apngReimport([], { reuse: true });
+    }
+});
+
+apngEls.layerEdit.addEventListener('click', () => {
+
+    if (Eraser.on) eraserUI.toggle.click();
+
+    layerEditor.open(apngCurrentAnim());
+});
+
 
 // ---- "Salva come unita'": PNG + CGG + CGS veri (con le cancellazioni della gomma gia' applicate)
 
@@ -2135,6 +2211,42 @@ async function saveUnitFiles() {
 
         if (!png) throw new Error('non riesco a creare il PNG');
 
+        // due strati: stesso foglio due volte, con solo i ritagli del personaggio e solo quelli degli effetti
+        // (uguali nelle posizioni: in Photoshop si aprono come due livelli, si ritoccano e si rimettono sul foglio)
+        let layerPngs = null;
+
+        if (rows.some(row => (row || []).some(p => p && p.layer))) {
+
+            const mk = () => { const c = document.createElement('canvas'); c.width = width; c.height = height; return c; };
+
+            const sheets = { char: mk(), fx: mk() };
+
+            const done = { char: new Set(), fx: new Set() };
+
+            for (const row of rows) {
+
+                for (const p of row || []) {
+
+                    if (!p || !p.layer || !(p.w > 0) || !(p.h > 0)) continue;
+
+                    const c = cells.get(cellKey(p, Eraser.cropFor(img, p)));
+
+                    if (!c || done[p.layer].has(c)) continue;
+
+                    done[p.layer].add(c);
+
+                    sheets[p.layer].getContext('2d').drawImage(atlas, c.nx, c.ny, c.w, c.h, c.nx, c.ny, c.w, c.h);
+                }
+            }
+
+            layerPngs = {
+                char: await new Promise(ok => sheets.char.toBlob(ok, 'image/png')),
+                fx: await new Promise(ok => sheets.fx.toBlob(ok, 'image/png'))
+            };
+
+            if (!layerPngs.char || !layerPngs.fx) throw new Error('non riesco a creare i PNG dei due strati');
+        }
+
         // CGG: riga = id del frame; per pezzo: x,y,flip,blend,opacita',rotazione,sx,sy,w,h,pagina
         const cgg = rows.map((row, ri) => {
 
@@ -2164,6 +2276,12 @@ async function saveUnitFiles() {
         zip.addFile(`unit_anime_${id}.png`, new Uint8Array(await png.arrayBuffer()));
         zip.addFile(`unit_cgg_${id}.csv`, enc.encode(cgg));
 
+        if (layerPngs) {
+
+            zip.addFile(`livelli/unit_anime_${id}_personaggio.png`, new Uint8Array(await layerPngs.char.arrayBuffer()));
+            zip.addFile(`livelli/unit_anime_${id}_effetti.png`, new Uint8Array(await layerPngs.fx.arrayBuffer()));
+        }
+
         const names = [];
 
         for (const name of ['idle', 'atk', 'move']) {
@@ -2181,7 +2299,7 @@ async function saveUnitFiles() {
 
         await saveFile(zip.finish(), `${id}-unita.zip`, 'ZIP', 'application/zip', '.zip');
 
-        apngSay(`💾 Salvato ${id}-unita.zip: unit_anime_${id}.png, unit_cgg_${id}.csv e i CGS di ${names.join(', ')}.\nDecomprimilo e, con «Carica TUTTI i file insieme», l'unità si apre come tutte le altre (con le cancellazioni della gomma già applicate).`);
+        apngSay(`💾 Salvato ${id}-unita.zip: unit_anime_${id}.png, unit_cgg_${id}.csv e i CGS di ${names.join(', ')}.${layerPngs ? `\nNella cartella «livelli»: unit_anime_${id}_personaggio.png e unit_anime_${id}_effetti.png (stesso foglio, uno col solo personaggio e uno con i soli effetti, nelle stesse posizioni) per ritoccarli in Photoshop.` : ''}\nDecomprimilo e, con «Carica TUTTI i file insieme», l'unità si apre come tutte le altre (con le cancellazioni della gomma già applicate).${(layerPngs || apngEls.pieces.checked) ? '\nSe riaprendola vedi un\'ombra o dei pezzettini in più ai piedi in qualche fotogramma, togli la spunta «Ombra a terra se manca»: con i pezzi separati l\'ombra è un pezzo a parte e l\'app prova a completarla.' : ''}`);
 
     } catch (error) {
 

@@ -441,7 +441,7 @@ function clearRects(img, W, H, cuts) {
     funzione (W, H, logoTolto) => [...] (logoTolto = il logo e' stato tolto lettera per lettera).
     opts.logo = true: se il fotogramma 640x400 ha il logo della libreria lo toglie lettera per lettera, senza
     tagliare gli effetti che passano da li' (vedi removeLogo).
-    Ritorna { width, height, animated, logo, frames: [{ bx, by, bw, bh, data | null, delay }] }
+    Ritorna { width, height, animated, logo, frames: [{ bx, by, bw, bh, data | null, delay, fi (numero del fotogramma nel file) }] }
     dove "delay" e' in millisecondi e "data" sono i pixel RGBA del ritaglio (null = fotogramma vuoto).
 */
 export async function decodeApng(buffer, onProgress, cuts = [], opts = {}) {
@@ -511,7 +511,7 @@ export async function decodeApng(buffer, onProgress, cuts = [], opts = {}) {
 
         const t = trimFrame(img0, W, H);
 
-        frames.push(t ? { ...t, delay: 100 } : { bx: 0, by: 0, bw: 0, bh: 0, data: null, delay: 100 });
+        frames.push(t ? { ...t, delay: 100, fi: 0 } : { bx: 0, by: 0, bw: 0, bh: 0, data: null, delay: 100, fi: 0 });
 
         return { width: W, height: H, animated: false, logo: !!logoOK, frames };
     }
@@ -602,7 +602,7 @@ export async function decodeApng(buffer, onProgress, cuts = [], opts = {}) {
 
         const ms = (f.dn / (f.dd || 100)) * 1000;
 
-        frames.push({ ...(t || { bx: 0, by: 0, bw: 0, bh: 0, data: null }), delay: ms > 0 ? ms : 0 });
+        frames.push({ ...(t || { bx: 0, by: 0, bw: 0, bh: 0, data: null }), delay: ms > 0 ? ms : 0, fi: n });
 
         // pulizia dopo che il fotogramma e' stato mostrato
         if (dispose === 1) ctx.clearRect(f.x, f.y, f.w, f.h);
@@ -645,9 +645,229 @@ function sameBytes(a, b) {
     return true;
 }
 
+
+// ------------------------------------------------------------
+// PEZZI PER ISOLE
+//
+// Un fotogramma composto (personaggio + arma + effetti) si spezza dove le forme non si toccano: ogni "isola"
+// di pixel non trasparenti diventa un pezzo a parte (come i pezzi di un CGG). Le isole piu' vicine di "gap"
+// pixel restano unite (altrimenti ogni scintilla sarebbe un pezzo). I pezzi non si sovrappongono e rimessi
+// insieme danno esattamente il fotogramma di partenza. Quello che nel fotogramma e' gia' sovrapposto
+// (un raggio sopra il personaggio) resta unito: i pezzi originali non si possono ricostruire da un APNG.
+// ------------------------------------------------------------
+
+const MAX_PIECES = 64;
+
+// ritaglio di un fotogramma -> [{ bx, by, bw, bh, data }] (coordinate del fotogramma intero)
+export function splitFrame(f, gap = 2, minPixels = 4) {
+
+    if (!f || !f.data) return [f];
+
+    const w = f.bw, h = f.bh, d = f.data;
+
+    const n = w * h;
+
+    const solid = new Uint8Array(n);
+
+    for (let i = 0; i < n; i++) solid[i] = d[i * 4 + 3] > 0 ? 1 : 0;
+
+    // zone "vicine": i pixel pieni allargati di "gap" (massimo su finestra, prima in orizzontale poi in verticale)
+    let near = solid;
+
+    if (gap > 0) {
+
+        const tmp = new Uint8Array(n);
+
+        for (let y = 0; y < h; y++) {
+
+            const row = y * w;
+
+            let last = -1e9;
+
+            // distanza dall'ultimo pixel pieno a sinistra e a destra
+            const dist = new Int32Array(w).fill(1e9);
+
+            for (let x = 0; x < w; x++) { if (solid[row + x]) last = x; dist[x] = x - last; }
+
+            last = 1e9;
+
+            for (let x = w - 1; x >= 0; x--) { if (solid[row + x]) last = x; dist[x] = Math.min(dist[x], last - x); }
+
+            for (let x = 0; x < w; x++) tmp[row + x] = dist[x] <= gap ? 1 : 0;
+        }
+
+        near = new Uint8Array(n);
+
+        for (let x = 0; x < w; x++) {
+
+            let last = -1e9;
+
+            const dist = new Int32Array(h).fill(1e9);
+
+            for (let y = 0; y < h; y++) { if (tmp[y * w + x]) last = y; dist[y] = y - last; }
+
+            last = 1e9;
+
+            for (let y = h - 1; y >= 0; y--) { if (tmp[y * w + x]) last = y; dist[y] = Math.min(dist[y], last - y); }
+
+            for (let y = 0; y < h; y++) near[y * w + x] = dist[y] <= gap ? 1 : 0;
+        }
+    }
+
+    // etichette delle isole (8 vicini) sulle zone vicine
+    const label = new Int32Array(n);
+
+    let count = 0;
+
+    const stack = new Int32Array(n);
+
+    for (let i = 0; i < n; i++) {
+
+        if (!near[i] || label[i]) continue;
+
+        count++;
+
+        let sp = 0;
+
+        stack[sp++] = i;
+
+        label[i] = count;
+
+        while (sp) {
+
+            const k = stack[--sp];
+
+            const kx = k % w, ky = (k / w) | 0;
+
+            for (let dy = -1; dy <= 1; dy++) {
+
+                const ny = ky + dy;
+
+                if (ny < 0 || ny >= h) continue;
+
+                for (let dx = -1; dx <= 1; dx++) {
+
+                    const nx = kx + dx;
+
+                    if (nx < 0 || nx >= w) continue;
+
+                    const nk = ny * w + nx;
+
+                    if (near[nk] && !label[nk]) { label[nk] = count; stack[sp++] = nk; }
+                }
+            }
+        }
+    }
+
+    if (count <= 1) return [f];
+
+    // misure di ogni isola (solo pixel veri)
+    const info = Array.from({ length: count + 1 }, () => ({ px: 0, x0: 1e9, y0: 1e9, x1: -1, y1: -1 }));
+
+    for (let i = 0; i < n; i++) {
+
+        if (!solid[i]) continue;
+
+        const g = info[label[i]];
+
+        const x = i % w, y = (i / w) | 0;
+
+        g.px++;
+
+        if (x < g.x0) g.x0 = x;
+        if (x > g.x1) g.x1 = x;
+        if (y < g.y0) g.y0 = y;
+        if (y > g.y1) g.y1 = y;
+    }
+
+    // le isole piccole (e quelle oltre il massimo) si uniscono alla piu' vicina tra le grandi
+    const order = [];
+
+    for (let l = 1; l <= count; l++) if (info[l].px > 0) order.push(l);
+
+    order.sort((a, b) => info[b].px - info[a].px);
+
+    const keep = order.filter((l, i) => i < MAX_PIECES && info[l].px >= minPixels);
+
+    if (keep.length <= 1) return [f];
+
+    const target = new Int32Array(count + 1);
+
+    for (const l of keep) target[l] = l;
+
+    const distTo = (l, k) => {
+
+        const a = info[l], b = info[k];
+
+        const dx = Math.max(0, a.x0 - b.x1, b.x0 - a.x1), dy = Math.max(0, a.y0 - b.y1, b.y0 - a.y1);
+
+        return dx * dx + dy * dy;
+    };
+
+    for (const l of order) {
+
+        if (target[l]) continue;
+
+        let best = keep[0], bd = Infinity;
+
+        for (const k of keep) { const dd = distTo(l, k); if (dd < bd) { bd = dd; best = k; } }
+
+        target[l] = best;
+    }
+
+    // misure finali di ogni pezzo e ritaglio
+    const box = new Map(keep.map(l => [l, { x0: 1e9, y0: 1e9, x1: -1, y1: -1 }]));
+
+    for (const l of order) {
+
+        const b = box.get(target[l]), g = info[l];
+
+        if (g.x0 < b.x0) b.x0 = g.x0;
+        if (g.x1 > b.x1) b.x1 = g.x1;
+        if (g.y0 < b.y0) b.y0 = g.y0;
+        if (g.y1 > b.y1) b.y1 = g.y1;
+    }
+
+    const pieces = [];
+
+    for (const l of keep) {
+
+        const b = box.get(l);
+
+        const pw = b.x1 - b.x0 + 1, ph = b.y1 - b.y0 + 1;
+
+        const out = new Uint8ClampedArray(pw * ph * 4);
+
+        for (let y = 0; y < ph; y++) {
+
+            for (let x = 0; x < pw; x++) {
+
+                const k = (b.y0 + y) * w + b.x0 + x;
+
+                if (!solid[k] || target[label[k]] !== l) continue;
+
+                const s = k * 4, t = (y * pw + x) * 4;
+
+                out[t] = d[s]; out[t + 1] = d[s + 1]; out[t + 2] = d[s + 2]; out[t + 3] = d[s + 3];
+            }
+        }
+
+        pieces.push({ bx: f.bx + b.x0, by: f.by + b.y0, bw: pw, bh: ph, data: out });
+    }
+
+    // de piu' grandi ai piu' piccoli (i grandi sotto, i piccoli sopra: l'ordine non cambia l'immagine, i pezzi non si sovrappongono)
+    pieces.sort((a, b) => b.bw * b.bh - a.bw * a.bh);
+
+    return pieces;
+}
+
 /*
     anims: [{ name: 'idle' | 'atk' | 'move', dec: risultato di decodeApng }]
-    Ritorna { atlas, framesDB, sequences, order, sizes, cellCount } nello stesso formato del CGG / CGS:
+    pieces = null | { gap, min }: ogni fotogramma si spezza in pezzi per isole (vedi splitFrame); null = un pezzo solo.
+    layers = null | { split(f, key, W, H, ax, ay) -> { char, fx }, additive }: ogni fotogramma in due strati (vedi layers.js):
+             il personaggio e poi gli effetti (sopra, in modalita' additiva se additive). Ogni anims[i].src dice da dove vengono
+             i fotogrammi ('D' = default, altrimenti il nome del file) e con il numero del fotogramma fa la chiave delle correzioni.
+    Ritorna { atlas, framesDB, sequences, order, sizes, cellCount, pieceStats } nello stesso formato del CGG / CGS:
     framesDB[riga] = [pezzo] e sequences[nome] = [{ id, xOffset, yOffset, duration (in 1/60 s) }].
 
     Ogni disegno diverso e' un ritaglio del foglio. I fotogrammi tutti uguali condividono la stessa riga
@@ -655,7 +875,7 @@ function sameBytes(a, b) {
     della stessa unita' stanno cosi' una sull'altra anche se hanno misure diverse. "feet" sposta quel punto
     (di dx, dy dal centro in basso) sui piedi del personaggio.
 */
-export function buildApngUnit(anims, tickMs = 1000 / 60, feet = { dx: 0, dy: 0 }) {
+export function buildApngUnit(anims, tickMs = 1000 / 60, feet = { dx: 0, dy: 0 }, pieces = null, layers = null) {
 
     const cells = [];
     const byHash = new Map();
@@ -685,7 +905,9 @@ export function buildApngUnit(anims, tickMs = 1000 / 60, feet = { dx: 0, dy: 0 }
         return c;
     };
 
-    for (const { name, dec } of anims) {
+    const layerStats = { frames: 0, withFx: 0, fxPixels: 0 };
+
+    for (const { name, dec, src } of anims) {
 
         // punto dei piedi del personaggio nel fotogramma, misurato dal centro in basso (dx, dy): diventa lo 0,0 dell'animatore
         const ft = typeof feet === 'function' ? feet(dec.width, dec.height) : feet;
@@ -698,17 +920,44 @@ export function buildApngUnit(anims, tickMs = 1000 / 60, feet = { dx: 0, dy: 0 }
 
         const seq = [];
 
-        for (const f of dec.frames) {
+        for (let fn = 0; fn < dec.frames.length; fn++) {
 
-            let key = 'vuoto';
-            let cell = null;
+            const f = dec.frames[fn];
 
-            if (f.data) {
+            // un pezzo solo (il fotogramma intero), oppure le isole in cui si spezza, oppure personaggio + effetti
+            let parts;
 
-                cell = cellFor(f);
+            if (!f.data) {
 
-                key = cell.id + '@' + (f.bx - ax) + ',' + (f.by - ay);
+                parts = [];
+
+            } else if (layers) {
+
+                const L = layers.split(f, `${src || name}:${Number.isFinite(f.fi) ? f.fi : fn}`, dec.width, dec.height, ax, ay);
+
+                parts = [];
+
+                for (const [kind, lf] of [['char', L.char], ['fx', L.fx]]) {
+
+                    if (!lf) continue;
+
+                    for (const s of (pieces ? splitFrame(lf, pieces.gap, pieces.min) : [lf])) { s.layer = kind; parts.push(s); }
+                }
+
+                layerStats.frames++;
+
+                if (L.fx) { layerStats.withFx++; layerStats.fxPixels += L.fx.bw * L.fx.bh; }
+
+            } else {
+
+                parts = pieces ? splitFrame(f, pieces.gap, pieces.min) : [f];
             }
+
+            const cellsOf = parts.map(p => cellFor(p));
+
+            const key = parts.length
+                ? parts.map((p, i) => cellsOf[i].id + '@' + (p.bx - ax) + ',' + (p.by - ay)).join('|')
+                : 'vuoto';
 
             let id = rowIndex.get(key);
 
@@ -718,12 +967,17 @@ export function buildApngUnit(anims, tickMs = 1000 / 60, feet = { dx: 0, dy: 0 }
 
                 rowIndex.set(key, id);
 
-                framesDB.push(cell
-                    ? [{
-                        x: f.bx - ax, y: f.by - ay, flipType: 0, blendMode: 0, opacity: 100, rotate: 0,
-                        sx: 0, sy: 0, w: cell.w, h: cell.h, pageId: 0, _cell: cell
-                    }]
-                    : []);
+                framesDB.push(parts.map((p, i) => {
+
+                    const piece = {
+                        x: p.bx - ax, y: p.by - ay, flipType: 0, blendMode: (layers && layers.additive && p.layer === 'fx') ? 1 : 0, opacity: 100, rotate: 0,
+                        sx: 0, sy: 0, w: cellsOf[i].w, h: cellsOf[i].h, pageId: 0, _cell: cellsOf[i]
+                    };
+
+                    if (p.layer) piece.layer = p.layer;
+
+                    return piece;
+                }));
             }
 
             seq.push({ id, xOffset: 0, yOffset: 0, duration: Math.max(1, Math.round(f.delay / tickMs)) });
@@ -782,7 +1036,11 @@ export function buildApngUnit(anims, tickMs = 1000 / 60, feet = { dx: 0, dy: 0 }
         }
     }
 
-    return { atlas, framesDB, sequences, order, sizes, anchors, cellCount: cells.length };
+    const perRow = framesDB.map(r => r.length);
+
+    const pieceStats = { rows: framesDB.length, max: Math.max(0, ...perRow), total: perRow.reduce((a, b) => a + b, 0) };
+
+    return { atlas, framesDB, sequences, order, sizes, anchors, cellCount: cells.length, pieceStats, layerStats: layers ? layerStats : null };
 }
 
 

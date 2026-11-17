@@ -110,6 +110,28 @@
                         disabled
                         title="Torna alle impostazioni automatiche: dimentica i piedi e i rettangoli che hai segnato tu e azzera gli spostamenti">↺</button>
                 </div>
+                <div
+                    style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;font-size:12px;color:#9ca3af">
+                    <label style="display:flex;align-items:center;gap:4px;cursor:pointer"
+                        title="Spezza ogni fotogramma dove le forme non si toccano: piume, anello, raggi e personaggio diventano pezzi separati nell'atlas PNG e nel CGG (da ritoccare uno per uno). Quello che nel fotogramma è già sovrapposto resta unito: i pezzi originali di un APNG non si possono ricostruire.">
+                        <input type="checkbox" id="apngPieces"> ✂ Dividi in pezzi</label>
+                    <span
+                        title="Due forme più vicine di così restano nello stesso pezzo (0 = si separano solo quelle che non si toccano per niente)">unisci
+                        entro</span>
+                    <input type="number" id="apngGap" min="0" max="12" step="1" value="2"
+                        style="width:44px;background:#2a2f3a;color:#e5e7eb;border:1px solid #4b5563;border-radius:4px;padding:3px">
+                    <span>px</span>
+                </div>
+                <div
+                    style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;font-size:12px;color:#9ca3af">
+                    <label style="display:flex;align-items:center;gap:4px;cursor:pointer"
+                        title="Ogni fotogramma diventa due pezzi sovrapposti: il personaggio e gli effetti (la luce). Rimessi insieme sono identici all'originale. Nell'atlas PNG e nel CGG sono pezzi separati; nello ZIP, in più, due PNG (solo personaggio / soli effetti) per ritoccarli in Photoshop. La luce si trova da sola; con «Correggi…» la sistemi con pennello e bacchetta.">
+                        <input type="checkbox" id="apngLayers"> 🎭 Due strati (personaggio / effetti)</label>
+                    <button id="apngLayerEdit" class="secondary-btn" style="flex:none;padding:4px 8px;font-size:12px"
+                        disabled
+                        title="Apre l'editor: vedi gli effetti in rosa e li correggi con il pennello o la bacchetta (anello, piume, raggi…)">🖌
+                        Correggi…</button>
+                </div>
                 <div style="display:flex;align-items:center;gap:4px;margin-bottom:8px;font-size:11px;color:#9ca3af">
                     <span title="Sposta tutta l'animazione che stai guardando (le altre restano ferme)">Sposta:</span>
                     <button class="secondary-btn" data-apng-nudge="-1,0" style="flex:none;padding:4px 8px"
