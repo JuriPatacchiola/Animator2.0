@@ -36,6 +36,12 @@ const S = {
     drag: null,
     play: null,
     sheetZoom: 1.5,
+    sheetPanX: 0,
+    sheetPanY: 0,
+    sheetOp: null,        // operazione in corso sullo sheet: selezione a rettangolo / sposta vista
+    sheetHover: -1,       // pezzo dello sheet sotto il cursore
+    sheetBg: 0,           // sfondo dietro lo sheet
+    multiMode: 'group',   // selezione multipla: group | merge | loose
     view: null,           // frame mostrati: id del CGG usati dall'animazione scelta (null = tutti)
     msg: ''               // avviso mostrato nel pannello (es. CGS mancante)
 };
@@ -595,36 +601,456 @@ function drawFrame() {
 }
 
 
+// ------------------------------------------------------------
+// PANNELLO DELLO SHEET: zoom, spostamento, selezione a rettangolo
+//
+// Il canvas e' grande quanto il pannello (non quanto lo sheet): si
+// disegna solo la parte visibile, quindi si puo' zoomare quanto si
+// vuole anche con sheet enormi. S.sheetPanX/Y = dove cade l'angolo
+// (0,0) dello sheet nel canvas, in pixel dello schermo.
+// ------------------------------------------------------------
+
+const SHEET_ZOOM_MIN = 0.05, SHEET_ZOOM_MAX = 24;
+const SHEET_BGS = ['#1a1d24', '#7b8190', '#e5e7eb', 'check'];
+const MULTI_STORE = 'animator.assembler.multi';
+
+function sheetSize() {
+    const c = $('asmSheet'), w = c.parentElement;
+    return { cw: Math.max(60, w.clientWidth), ch: Math.max(60, w.clientHeight) };
+}
+
+function clampSheetPan(cw, ch) {
+    const z = S.sheetZoom, w = S.img.width * z, h = S.img.height * z, M = 40;
+    S.sheetPanX = w + 2 * M <= cw ? (cw - w) / 2 : Math.min(M, Math.max(cw - w - M, S.sheetPanX));
+    S.sheetPanY = h + 2 * M <= ch ? (ch - h) / 2 : Math.min(M, Math.max(ch - h - M, S.sheetPanY));
+}
+
+// adatta tutto lo sheet al pannello
+function fitSheet() {
+    if (!S.img) return;
+    const { cw, ch } = sheetSize();
+    const z = Math.min((cw - 16) / S.img.width, (ch - 16) / S.img.height);
+    S.sheetZoom = Math.max(SHEET_ZOOM_MIN, Math.min(4, z));
+    S.sheetPanX = (cw - S.img.width * S.sheetZoom) / 2;
+    S.sheetPanY = (ch - S.img.height * S.sheetZoom) / 2;
+    drawSheet();
+}
+
+// zoom mantenendo fermo il punto (mx, my) del pannello (di default il centro)
+function zoomSheetTo(nz, mx, my) {
+    if (!S.img) return;
+    const { cw, ch } = sheetSize();
+    if (mx === undefined) { mx = cw / 2; my = ch / 2; }
+    nz = Math.max(SHEET_ZOOM_MIN, Math.min(SHEET_ZOOM_MAX, nz));
+    const k = nz / S.sheetZoom;
+    S.sheetPanX = mx - (mx - S.sheetPanX) * k;
+    S.sheetPanY = my - (my - S.sheetPanY) * k;
+    S.sheetZoom = nz;
+    drawSheet();
+}
+
+// il pezzo piu' piccolo che contiene il punto (immagine)
+function rectAt(x, y) {
+    let best = -1, area = Infinity;
+    S.rects.forEach((r, i) => {
+        if (x >= r.sx && x < r.sx + r.w && y >= r.sy && y < r.sy + r.h && r.w * r.h < area) {
+            best = i; area = r.w * r.h;
+        }
+    });
+    return best;
+}
+
+// pezzi dentro il rettangolo trascinato: interi dentro, oppure (Alt) anche solo toccati
+function rectsInBox(a, b, touch) {
+    const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x);
+    const y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+    return S.rects.filter(r => touch
+        ? r.sx < x1 && r.sx + r.w > x0 && r.sy < y1 && r.sy + r.h > y0
+        : r.sx >= x0 && r.sy >= y0 && r.sx + r.w <= x1 && r.sy + r.h <= y1);
+}
+
+// un rettangolo interamente dentro un altro e' gia' compreso in quello
+function withoutNested(list) {
+    const area = r => r.w * r.h;
+    const inside = (a, b) => b.sx <= a.sx && b.sy <= a.sy && b.sx + b.w >= a.sx + a.w && b.sy + b.h >= a.sy + a.h;
+    return list.filter((r, i) => !list.some((o, j) => j !== i && inside(r, o) &&
+        (area(o) > area(r) || (area(o) === area(r) && j < i))));
+}
+
 function drawSheet() {
 
-    const c = $('asmSheet'), ctx = c.getContext('2d');
-    const z = S.sheetZoom;
-    c.width = S.img.width * z;
-    c.height = S.img.height * z;
+    if (!S.img) return;
 
-    ctx.fillStyle = '#1a1d24';
-    ctx.fillRect(0, 0, c.width, c.height);
+    const c = $('asmSheet');
+    const { cw, ch } = sheetSize();
+    const dpr = window.devicePixelRatio || 1;
+    const W = Math.round(cw * dpr), H = Math.round(ch * dpr);
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+
+    const ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#12151b';
+    ctx.fillRect(0, 0, cw, ch);
+
+    clampSheetPan(cw, ch);
+    const z = S.sheetZoom, ox = S.sheetPanX, oy = S.sheetPanY;
+    const iw = S.img.width, ih = S.img.height;
+
+    // sfondo dietro lo sheet (utile per i pezzi scuri)
+    const bg = SHEET_BGS[S.sheetBg % SHEET_BGS.length];
+    if (bg === 'check') {
+        if (!drawSheet.pat) {
+            const t = document.createElement('canvas');
+            t.width = t.height = 16;
+            const x = t.getContext('2d');
+            x.fillStyle = '#9ca3af'; x.fillRect(0, 0, 16, 16);
+            x.fillStyle = '#d1d5db'; x.fillRect(0, 0, 8, 8); x.fillRect(8, 8, 8, 8);
+            drawSheet.pat = ctx.createPattern(t, 'repeat');
+        }
+        ctx.fillStyle = drawSheet.pat;
+    } else ctx.fillStyle = bg;
+    ctx.fillRect(ox, oy, iw * z, ih * z);
+
+    // solo la parte visibile dello sheet
+    const vx0 = Math.max(0, Math.floor(-ox / z)), vy0 = Math.max(0, Math.floor(-oy / z));
+    const vx1 = Math.min(iw, Math.ceil((cw - ox) / z)), vy1 = Math.min(ih, Math.ceil((ch - oy) / z));
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(S.img, 0, 0, c.width, c.height);
+    if (vx1 > vx0 && vy1 > vy0) {
+        ctx.drawImage(S.img, vx0, vy0, vx1 - vx0, vy1 - vy0,
+            ox + vx0 * z, oy + vy0 * z, (vx1 - vx0) * z, (vy1 - vy0) * z);
+    }
+
+    const m = S.sheetOp && S.sheetOp.type === 'marq' && S.sheetOp.moved ? S.sheetOp : null;
+    const inBox = m ? new Set(rectsInBox(m.a, m.b, m.touch)) : null;
+    const nPieces = m ? withoutNested([...inBox]).length : 0;
 
     ctx.font = '11px sans-serif';
     S.rects.forEach((r, i) => {
-        ctx.strokeStyle = '#3b82f6';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(r.sx * z + 0.5, r.sy * z + 0.5, r.w * z, r.h * z);
-        ctx.fillStyle = '#ffd400';
-        ctx.fillText(String(i), r.sx * z + 2, r.sy * z + 11);
+        const x = ox + r.sx * z, y = oy + r.sy * z, w = r.w * z, h = r.h * z;
+        if (x > cw || y > ch || x + w < 0 || y + h < 0) return;
+        const on = inBox && inBox.has(r);
+        if (on) {
+            ctx.fillStyle = 'rgba(52,211,153,0.28)';
+            ctx.fillRect(x, y, w, h);
+        } else if (i === S.sheetHover && !m) {
+            ctx.fillStyle = 'rgba(255,212,0,0.20)';
+            ctx.fillRect(x, y, w, h);
+        }
+        ctx.strokeStyle = on ? '#34d399' : (i === S.sheetHover && !m ? '#ffd400' : '#3b82f6');
+        ctx.lineWidth = on || i === S.sheetHover ? 2 : 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, w, h);
+        if (w > 14 && h > 12) {
+            ctx.fillStyle = '#ffd400';
+            ctx.fillText(String(i), x + 2, y + 11);
+        }
     });
 
     if (S.sheetDrag) {
         const d = S.sheetDrag;
         ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 1;
         ctx.strokeRect(
-            Math.min(d.x0, d.x1) * z, Math.min(d.y0, d.y1) * z,
+            ox + Math.min(d.x0, d.x1) * z, oy + Math.min(d.y0, d.y1) * z,
             Math.abs(d.x1 - d.x0) * z, Math.abs(d.y1 - d.y0) * z
         );
     }
+
+    if (m) {
+        const x = ox + Math.min(m.a.x, m.b.x) * z, y = oy + Math.min(m.a.y, m.b.y) * z;
+        const w = Math.abs(m.b.x - m.a.x) * z, h = Math.abs(m.b.y - m.a.y) * z;
+        ctx.fillStyle = 'rgba(52,211,153,0.10)';
+        ctx.fillRect(x, y, w, h);
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x, y, w, h);
+        ctx.setLineDash([]);
+        const label = `${nPieces} ${nPieces === 1 ? 'pezzo' : 'pezzi'}${m.touch ? ' (anche toccati)' : ''}`;
+        ctx.font = 'bold 12px sans-serif';
+        const tw = ctx.measureText(label).width + 10;
+        const ly = y > 20 ? y - 20 : y + 2;
+        ctx.fillStyle = '#064e3b';
+        ctx.fillRect(x, ly, tw, 18);
+        ctx.fillStyle = '#a7f3d0';
+        ctx.fillText(label, x + 5, ly + 13);
+    }
+
+    const lbl = $('asmZoomLbl');
+    if (lbl) lbl.textContent = Math.round(z * 100) + '%';
 }
+
+
+// Aggiunge al frame piu' pezzi dello sheet in un colpo solo.
+// Le posizioni reciproche restano quelle dello sheet: e' come
+// prendere un corpo intero (tutto centrato sullo zero del frame).
+//   mode 'group' = pezzi separati ma raggruppati (si muovono insieme)
+//   mode 'merge' = un unico pezzo grande (il rettangolo che li contiene)
+//   mode 'loose' = pezzi separati, non raggruppati
+function addRectsToFrame(list, mode) {
+
+    if (!list.length) return 0;
+
+    const area = r => r.w * r.h;
+    const keep = withoutNested(list);
+
+    const bx0 = Math.min(...keep.map(r => r.sx)), by0 = Math.min(...keep.map(r => r.sy));
+    const bx1 = Math.max(...keep.map(r => r.sx + r.w)), by1 = Math.max(...keep.map(r => r.sy + r.h));
+    const cx = Math.round((bx0 + bx1) / 2), cy = Math.round((by0 + by1) / 2);
+
+    let pieces;
+    if (mode === 'merge' && keep.length > 1) {
+        const p = newPiece({ sx: bx0, sy: by0, w: bx1 - bx0, h: by1 - by0 });
+        pieces = [p];
+    } else {
+        // i piu' piccoli davanti, i grandi dietro
+        pieces = keep.slice().sort((a, b) => area(a) - area(b)).map(r => {
+            const p = newPiece(r);
+            p.x = r.sx - cx;
+            p.y = r.sy - cy;
+            return p;
+        });
+        if (mode === 'group' && pieces.length > 1) {
+            const g = nextGroupId();
+            pieces.forEach(p => { p.group = g; });
+        }
+    }
+
+    S.frames[S.cur].unshift(...pieces);
+    S.selSet = new Set(pieces.map((_, i) => i));
+    S.sel = 0;
+
+    const extra = list.length - keep.length;
+    S.msg = pieces.length === 1 && keep.length === 1
+        ? ''
+        : mode === 'merge'
+            ? `Aggiunto 1 pezzo unito (${keep.length} pezzi dello sheet)`
+            : mode === 'group'
+                ? `Aggiunti ${pieces.length} pezzi come gruppo G${pieces[0].group}`
+                : `Aggiunti ${pieces.length} pezzi`;
+    if (extra > 0 && pieces.length > 0) S.msg += ` (${extra} già compresi in altri)`;
+    return pieces.length;
+}
+
+
+function initSheetUI() {
+
+    const wrap = $('asmSheet').parentElement;
+    const left = wrap.parentElement;
+
+    wrap.style.position = 'relative';
+    wrap.style.overflow = 'hidden';
+    wrap.style.minHeight = '0';
+    const c = $('asmSheet');
+    c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block';
+
+    try { S.multiMode = localStorage.getItem(MULTI_STORE) || 'group'; } catch (e) { /* ok */ }
+
+    const bar = document.createElement('div');
+    bar.id = 'asmSheetBar';
+    bar.style.cssText = 'display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:12px';
+    bar.innerHTML =
+        '<button id="asmZoomOut" class="secondary-btn" title="Riduci (rotella indietro)" style="width:30px">−</button>' +
+        '<span id="asmZoomLbl" style="min-width:42px;text-align:center">100%</span>' +
+        '<button id="asmZoomIn" class="secondary-btn" title="Ingrandisci (rotella avanti)" style="width:30px">+</button>' +
+        '<button id="asmZoomFit" class="secondary-btn" title="Mostra tutto lo sheet">Adatta</button>' +
+        '<button id="asmZoom1" class="secondary-btn" title="Dimensione reale">1:1</button>' +
+        '<button id="asmSheetBg" class="secondary-btn" title="Cambia lo sfondo dello sheet">🎨</button>' +
+        '<button id="asmWiden" class="secondary-btn" title="Allarga / restringi questo pannello">⇔</button>' +
+        '<label style="display:flex;gap:4px;align-items:center;margin-left:auto" ' +
+        'title="Come vengono aggiunti i pezzi presi con il rettangolo di selezione">Selezione multipla: ' +
+        '<select id="asmMulti" style="background:#12151b;color:#e5e7eb;border:1px solid #2e3340;border-radius:4px;padding:2px 4px">' +
+        '<option value="group">gruppo (si muovono insieme)</option>' +
+        '<option value="merge">un solo pezzo unito</option>' +
+        '<option value="loose">pezzi sciolti</option></select></label>';
+    left.insertBefore(bar, wrap);
+
+    $('asmMulti').value = S.multiMode;
+    $('asmMulti').onchange = e => {
+        S.multiMode = e.target.value;
+        try { localStorage.setItem(MULTI_STORE, S.multiMode); } catch (err) { /* ok */ }
+    };
+
+    $('asmZoomIn').onclick = () => zoomSheetTo(S.sheetZoom * 1.25);
+    $('asmZoomOut').onclick = () => zoomSheetTo(S.sheetZoom / 1.25);
+    $('asmZoomFit').onclick = fitSheet;
+    $('asmZoom1').onclick = () => zoomSheetTo(1);
+    $('asmSheetBg').onclick = () => { S.sheetBg = (S.sheetBg + 1) % SHEET_BGS.length; drawSheet(); };
+
+    $('asmWiden').onclick = () => {
+        const wide = left.dataset.wide === '1';
+        left.dataset.wide = wide ? '0' : '1';
+        left.style.width = wide ? '' : '50vw';
+        resizeCanvas();
+        drawFrame();
+        drawSheet();
+    };
+
+    const help = left.querySelector('.asm-help');
+    if (help) {
+        help.innerHTML = '<b>Clic</b> = aggiunge il pezzo al frame · <b>trascina</b> = selezione a rettangolo: ' +
+            'tutti i pezzi dentro (<b>Alt</b> = anche quelli toccati) si aggiungono insieme, come un corpo solo, ' +
+            'nel modo scelto qui sotto. <b>Rotella</b> = zoom · <b>tasto centrale o destro trascinato</b> ' +
+            '(o Spazio+trascina) = sposta · <b>Shift+trascina</b> = nuovo pezzo manuale · ' +
+            '<b>tasto destro</b> (senza trascinare) = elimina rettangolo.';
+    }
+
+    if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => {
+            if (S.img && $('asmOverlay').style.display !== 'none') drawSheet();
+        }).observe(wrap);
+    }
+}
+
+
+function bindSheet() {
+
+    const c = $('asmSheet');
+    let over = false, space = false;
+
+    c.addEventListener('contextmenu', e => e.preventDefault());
+
+    function pt(e) {
+        const r = c.getBoundingClientRect();
+        const sx = e.clientX - r.left, sy = e.clientY - r.top;
+        return { sx, sy, x: (sx - S.sheetPanX) / S.sheetZoom, y: (sy - S.sheetPanY) / S.sheetZoom };
+    }
+
+    c.addEventListener('wheel', e => {
+        e.preventDefault();
+        const p = pt(e);
+        const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+        zoomSheetTo(S.sheetZoom * Math.exp(-Math.max(-300, Math.min(300, dy)) * 0.0016), p.sx, p.sy);
+    }, { passive: false });
+
+    c.addEventListener('mouseenter', () => { over = true; });
+    c.addEventListener('mouseleave', () => {
+        over = false;
+        if (S.sheetHover !== -1 && !S.sheetOp) { S.sheetHover = -1; drawSheet(); }
+    });
+
+    window.addEventListener('keydown', e => {
+        if (e.code !== 'Space' || !over || $('asmOverlay').style.display === 'none') return;
+        space = true;
+        c.style.cursor = 'grab';
+        e.preventDefault();
+    });
+    window.addEventListener('keyup', e => {
+        if (e.code !== 'Space') return;
+        space = false;
+        if (!S.sheetOp) c.style.cursor = '';
+    });
+
+    c.addEventListener('mousedown', e => {
+        const p = pt(e);
+
+        // sposta la vista: tasto centrale, destro, oppure Spazio + sinistro
+        if (e.button === 1 || e.button === 2 || (e.button === 0 && space)) {
+            e.preventDefault();
+            S.sheetOp = { type: 'pan', button: e.button, sx: p.sx, sy: p.sy, px: S.sheetPanX, py: S.sheetPanY, moved: false, x: p.x, y: p.y };
+            c.style.cursor = 'grabbing';
+            return;
+        }
+        if (e.button !== 0) return;
+
+        if (e.shiftKey) {                       // rettangolo manuale
+            S.sheetDrag = { x0: Math.round(p.x), y0: Math.round(p.y), x1: Math.round(p.x), y1: Math.round(p.y) };
+            return;
+        }
+
+        // clic o trascinamento: si decide al rilascio
+        S.sheetOp = { type: 'marq', sx: p.sx, sy: p.sy, a: { x: p.x, y: p.y }, b: { x: p.x, y: p.y }, moved: false, touch: e.altKey, x: p.x, y: p.y };
+    });
+
+    c.addEventListener('mousemove', e => {
+        if (S.sheetOp || S.sheetDrag) return;
+        const p = pt(e);
+        const h = rectAt(p.x, p.y);
+        if (h !== S.sheetHover) { S.sheetHover = h; drawSheet(); }
+    });
+
+    window.addEventListener('mousemove', e => {
+
+        const op = S.sheetOp;
+
+        if (op) {
+            const p = pt(e);
+            if (Math.abs(p.sx - op.sx) + Math.abs(p.sy - op.sy) > 4) op.moved = true;
+            if (op.type === 'pan') {
+                if (op.moved) {
+                    S.sheetPanX = op.px + (p.sx - op.sx);
+                    S.sheetPanY = op.py + (p.sy - op.sy);
+                    drawSheet();
+                }
+            } else {
+                op.b = { x: p.x, y: p.y };
+                op.touch = e.altKey;
+                drawSheet();
+            }
+            return;
+        }
+
+        if (S.sheetDrag) {
+            const p = pt(e);
+            S.sheetDrag.x1 = Math.round(p.x);
+            S.sheetDrag.y1 = Math.round(p.y);
+            drawSheet();
+        }
+    });
+
+    window.addEventListener('mouseup', e => {
+
+        const op = S.sheetOp;
+
+        if (op) {
+            S.sheetOp = null;
+            c.style.cursor = space ? 'grab' : '';
+
+            if (op.type === 'pan') {
+                // tasto destro senza trascinare: elimina il rettangolo sotto il cursore
+                if (op.button === 2 && !op.moved) {
+                    const i = rectAt(op.x, op.y);
+                    if (i >= 0) { S.rects.splice(i, 1); S.sheetHover = -1; refresh(); return; }
+                }
+                drawSheet();
+                return;
+            }
+
+            if (!op.moved) {
+                // semplice clic: aggiunge il pezzo sotto il cursore
+                const i = rectAt(op.x, op.y);
+                if (i < 0) { drawSheet(); return; }
+                S.frames[S.cur].unshift(newPiece(S.rects[i]));
+                S.msg = '';
+                selectOnly(0);
+                refresh();
+                return;
+            }
+
+            // rettangolo di selezione: aggiunge tutto insieme
+            const list = rectsInBox(op.a, op.b, e.altKey || op.touch);
+            if (!list.length) {
+                S.msg = 'Nessun pezzo dentro il rettangolo (Alt = anche quelli solo toccati)';
+                drawSheet();
+                updatePanel();
+                return;
+            }
+            addRectsToFrame(list, S.multiMode);
+            refresh();
+            return;
+        }
+
+        const d = S.sheetDrag;
+        if (!d) return;
+        S.sheetDrag = null;
+        const x0 = Math.max(0, Math.min(d.x0, d.x1)), y0 = Math.max(0, Math.min(d.y0, d.y1));
+        const x1 = Math.min(S.img.width, Math.max(d.x0, d.x1)), y1 = Math.min(S.img.height, Math.max(d.y0, d.y1));
+        if (x1 - x0 >= 2 && y1 - y0 >= 2) {
+            S.rects.push({ sx: x0, sy: y0, w: x1 - x0, h: y1 - y0 });
+        }
+        refresh();
+    });
+}
+
 
 
 function refresh() {
@@ -1072,65 +1498,6 @@ function bindCanvas() {
 }
 
 
-function bindSheet() {
-
-    const c = $('asmSheet');
-
-    c.addEventListener('contextmenu', e => {
-        e.preventDefault();
-        const p = sheetPoint(e);
-        const i = S.rects.findIndex(r =>
-            p.x >= r.sx && p.x < r.sx + r.w && p.y >= r.sy && p.y < r.sy + r.h);
-        if (i >= 0) { S.rects.splice(i, 1); refresh(); }
-    });
-
-    function sheetPoint(e) {
-        const r = c.getBoundingClientRect();
-        return {
-            x: (e.clientX - r.left) * (c.width / r.width) / S.sheetZoom,
-            y: (e.clientY - r.top) * (c.height / r.height) / S.sheetZoom
-        };
-    }
-
-    c.addEventListener('mousedown', e => {
-        if (e.button !== 0) return;
-        const p = sheetPoint(e);
-        if (e.shiftKey) {                       // rettangolo manuale
-            S.sheetDrag = { x0: Math.round(p.x), y0: Math.round(p.y), x1: Math.round(p.x), y1: Math.round(p.y) };
-            return;
-        }
-        // click: aggiunge il pezzo al frame (il piu' piccolo che contiene il punto)
-        const cand = S.rects
-            .filter(r => p.x >= r.sx && p.x < r.sx + r.w && p.y >= r.sy && p.y < r.sy + r.h)
-            .sort((a, b) => a.w * a.h - b.w * b.h)[0];
-        if (!cand) return;
-        S.frames[S.cur].unshift(newPiece(cand));
-        selectOnly(0);
-        refresh();
-    });
-
-    window.addEventListener('mousemove', e => {
-        if (!S.sheetDrag) return;
-        const p = sheetPoint(e);
-        S.sheetDrag.x1 = Math.round(p.x);
-        S.sheetDrag.y1 = Math.round(p.y);
-        drawSheet();
-    });
-
-    window.addEventListener('mouseup', () => {
-        const d = S.sheetDrag;
-        if (!d) return;
-        S.sheetDrag = null;
-        const x0 = Math.max(0, Math.min(d.x0, d.x1)), y0 = Math.max(0, Math.min(d.y0, d.y1));
-        const x1 = Math.min(S.img.width, Math.max(d.x0, d.x1)), y1 = Math.min(S.img.height, Math.max(d.y0, d.y1));
-        if (x1 - x0 >= 2 && y1 - y0 >= 2) {
-            S.rects.push({ sx: x0, sy: y0, w: x1 - x0, h: y1 - y0 });
-        }
-        refresh();
-    });
-}
-
-
 // ------------------------------------------------------------
 // APERTURA / CHIUSURA
 // ------------------------------------------------------------
@@ -1189,6 +1556,8 @@ export async function openAssembler() {
     $('asmFrameNum').max = S.frames.length - 1;
 
     resizeCanvas();
+    S.sheetOp = null; S.sheetHover = -1;
+    fitSheet();
 
     // parto dall'animazione scelta nella pagina principale (se ha il CGS)
     const main = $('select').value;
@@ -1288,6 +1657,7 @@ export function initAssembler() {
 
     bindPanel();
     bindCanvas();
+    initSheetUI();
     bindSheet();
 
     window.addEventListener('resize', () => {
