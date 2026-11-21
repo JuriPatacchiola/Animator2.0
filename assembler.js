@@ -43,7 +43,12 @@ const S = {
     sheetBg: 0,           // sfondo dietro lo sheet
     multiMode: 'group',   // selezione multipla: group | merge | loose
     view: null,           // frame mostrati: id del CGG usati dall'animazione scelta (null = tutti)
-    msg: ''               // avviso mostrato nel pannello (es. CGS mancante)
+    msg: '',              // avviso mostrato nel pannello (es. CGS mancante)
+    seqs: {},             // sequenze CGS in modifica: { idle: { file, orig, fname, rows, dirty } }
+    savedSeqs: {},        // quelle salvate nella sessione precedente
+    seqPos: 0,            // voce della sequenza su cui siamo (un frame puo' comparire piu' volte)
+    seqUndo: [],          // cronologia per "Annulla" (sequenza e frame aggiunti)
+    seqLoop: { idle: true, move: true, atk: false }
 };
 
 const SEQ_NAMES = { idle: 'Idle', move: 'Move', atk: 'Attack', all: 'Tutti' };
@@ -254,6 +259,11 @@ function posOf(id) {
 
 // frame che viene prima di quello corrente NELL'ANIMAZIONE scelta
 function prevInView() {
+    const q = curSeq();
+    if (q) {
+        const p = curPos();
+        return p > 0 ? Math.round(q[p - 1].id) : -1;
+    }
     const ids = viewIds();
     const p = posOf(S.cur);
     return p > 0 ? ids[p - 1] : -1;
@@ -276,23 +286,12 @@ async function setView(name) {
 
             S.view = null;
             $('asmSeq').value = 'all';
-            S.msg = `Il CGS di ${SEQ_NAMES[name]} non è caricato: mostro tutti i frame.`;
+            S.msg = `Il CGS di ${SEQ_NAMES[name]} non è caricato: mostro tutti i frame (con "Crea CGS" ne puoi fare uno nuovo).`;
 
         } else {
 
-            const ids = [];
-
-            for (const q of seq) {
-                const id = Math.max(0, Math.round(q.id));
-                if (!ids.includes(id)) ids.push(id);
-            }
-
-            // il CGS puo' chiedere frame che il CGG non ha ancora: li creo vuoti
-            const max = Math.max(...ids);
-            while (S.frames.length <= max) S.frames.push([]);
-            $('asmFrameNum').max = S.frames.length - 1;
-
-            S.view = ids;
+            $('asmSeq').value = name;
+            rebuildView();
         }
     }
 
@@ -300,6 +299,583 @@ async function setView(name) {
     S.cur = ids.includes(S.cur) ? S.cur : (ids[0] || 0);
     clearSel();
     refresh();
+}
+
+
+// ------------------------------------------------------------
+// SEQUENZE (CGS) MODIFICABILI
+//
+// Ogni animazione (idle / move / atk) e' una lista di voci
+//   { id: frame del CGG, xOffset, yOffset, duration: in 1/60 di secondo }
+// Qui le voci si possono modificare: aggiungere frame, creare
+// frame intermedi (per un'animazione piu' fluida), cambiare le
+// durate, spostarle. I frame nuovi vanno in fondo al CGG (il loro
+// numero e' la posizione nel CGG). Poi si esportano CGG e CGS.
+// ------------------------------------------------------------
+
+const SEQ_KEYS = ['idle', 'move', 'atk'];
+
+function hashText(t) {
+    let h = 5381;
+    for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+    return t.length + ':' + (h >>> 0);
+}
+
+
+async function readSeq(name) {
+
+    const f = $(name) && $(name).files[0];
+    const cur = S.seqs[name];
+
+    if (!f) {
+        if (cur && cur.file) delete S.seqs[name];                      // il file e' stato tolto
+        if (S.seqs[name]) return S.seqs[name].rows;                    // creata qui dentro
+        const sv = S.savedSeqs[name];
+        if (sv && sv.orig === null && Array.isArray(sv.rows) && sv.rows.length) {
+            S.seqs[name] = { file: null, orig: null, fname: sv.fname || '', dirty: true, rows: sv.rows.map(r => ({ ...r })) };
+            return S.seqs[name].rows;
+        }
+        return [];
+    }
+
+    if (cur && cur.file === f) return cur.rows;
+
+    const text = await f.text();
+    const orig = hashText(text);
+    let rows = Parser.parseCGS(text);
+    const fresh = JSON.stringify(rows);
+
+    // se questo file e' lo stesso della volta scorsa, riprendo le modifiche fatte
+    const sv = S.savedSeqs[name];
+    if (sv && sv.orig === orig && Array.isArray(sv.rows)) rows = sv.rows.map(r => ({ ...r }));
+
+    S.seqs[name] = { file: f, orig, fname: f.name, rows, dirty: JSON.stringify(rows) !== fresh };
+    return rows;
+}
+
+function seqSave() {
+    const o = {};
+    for (const k in S.seqs) o[k] = { orig: S.seqs[k].orig, fname: S.seqs[k].fname, rows: S.seqs[k].rows };
+    return o;
+}
+
+function seqRows(name) {
+    return (S.seqs[name] && S.seqs[name].rows) || null;
+}
+
+// la sequenza mostrata adesso (null se si vedono "Tutti i frame")
+function curSeq() {
+    const n = $('asmSeq').value;
+    return S.view && n !== 'all' ? seqRows(n) : null;
+}
+
+// voce della sequenza su cui siamo (un frame puo' comparire piu' volte)
+function curPos() {
+    const q = curSeq();
+    if (!q) return -1;
+    if (q[S.seqPos] && Math.round(q[S.seqPos].id) === S.cur) return S.seqPos;
+    return q.findIndex(r => Math.round(r.id) === S.cur);
+}
+
+function dedupeIds(rows) {
+    const ids = [];
+    for (const q of rows) {
+        const id = Math.max(0, Math.round(q.id));
+        if (!ids.includes(id)) ids.push(id);
+    }
+    return ids;
+}
+
+// ricalcola l'elenco dei frame mostrati dopo una modifica alla sequenza
+function rebuildView() {
+    const name = $('asmSeq').value;
+    const q = name === 'all' ? null : seqRows(name);
+    if (!q || !q.length) return;
+    const ids = dedupeIds(q);
+    // il CGS puo' chiedere frame che il CGG non ha ancora: li creo vuoti
+    const max = Math.max(...ids);
+    while (S.frames.length <= max) S.frames.push([]);
+    $('asmFrameNum').max = S.frames.length - 1;
+    S.view = ids;
+}
+
+function seqTotal(q) {
+    return q.reduce((s, r) => s + Math.max(1, Math.round(r.duration) || 1), 0);
+}
+
+function seqText(rows) {
+    return rows.map(r => [
+        Math.round(r.id), r.xOffset || 0, r.yOffset || 0, Math.max(1, Math.round(r.duration) || 1)
+    ].join(',') + ',').join('\n') + '\n';
+}
+
+function seqFileName(name) {
+    return (S.seqs[name] && S.seqs[name].fname) || `unit_${name}_cgs.csv`;
+}
+
+function markDirty(name) {
+    if (S.seqs[name]) S.seqs[name].dirty = true;
+}
+
+
+// ---- annulla (solo per la sequenza e i frame aggiunti) -------
+
+function snapSeq() {
+    const rows = {};
+    for (const k in S.seqs) rows[k] = JSON.stringify(S.seqs[k].rows);
+    S.seqUndo.push({ rows, n: S.frames.length, cur: S.cur, pos: S.seqPos });
+    if (S.seqUndo.length > 40) S.seqUndo.shift();
+}
+
+function undoSeq() {
+    const u = S.seqUndo.pop();
+    if (!u) return;
+    stopPlay();
+    for (const k in u.rows) {
+        if (!S.seqs[k]) continue;
+        S.seqs[k].rows = JSON.parse(u.rows[k]);
+        S.seqs[k].dirty = true;
+    }
+    S.frames.length = Math.min(S.frames.length, u.n);       // i frame aggiunti stanno in fondo
+    $('asmFrameNum').max = S.frames.length - 1;
+    S.cur = Math.min(u.cur, S.frames.length - 1);
+    S.seqPos = u.pos;
+    rebuildView();
+    S.msg = 'Annullata l\'ultima modifica alla sequenza';
+    clearSel();
+    refresh();
+}
+
+
+// ---- frame intermedio ------------------------------------------
+
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// angolo dal piu' corto: da 350 a 10 gradi passa per 0, non per 180
+function lerpAngle(a, b, t) {
+    const d = (((b - a) % 360) + 540) % 360 - 180;
+    return a + d * t;
+}
+
+// rotazione intera, nello stesso "stile" dei dati (0..360 oppure con i negativi)
+function lerpRot(a, b, t) {
+    const r = lerpAngle(a, b, t);
+    const m = ((r % 360) + 360) % 360;
+    return Math.round(a >= 0 && b >= 0 ? m : (m > 180 ? m - 360 : m));
+}
+
+// Frame a meta' strada (t = 0.5) tra A e B. Un pezzo di A e uno di B
+// sono "lo stesso" se prendono la stessa parte dello sheet (stessa
+// posizione, misura e specchio): x, y, rotazione e opacita' si
+// interpolano. I pezzi che esistono solo in uno dei due frame (per
+// esempio due pose disegnate separatamente) sfumano: spariscono
+// da un lato e compaiono dall'altro.
+function tweenFrames(A, B, t = 0.5) {
+
+    const key = p => `${p.sx},${p.sy},${p.w},${p.h},${p.flipType},${p.pageId || 0}`;
+    const pool = new Map();
+    B.forEach((p, j) => {
+        const k = key(p);
+        if (!pool.has(k)) pool.set(k, []);
+        pool.get(k).push(j);
+    });
+
+    const used = new Set();
+    const out = [];
+
+    for (const p of A) {
+        const list = pool.get(key(p));
+        const j = list && list.length ? list.shift() : -1;
+        if (j >= 0) {
+            used.add(j);
+            const q = B[j];
+            out.push({
+                ...p,
+                x: Math.round(lerp(p.x, q.x, t)),
+                y: Math.round(lerp(p.y, q.y, t)),
+                rotate: lerpRot(Number(p.rotate) || 0, Number(q.rotate) || 0, t),
+                opacity: Math.round(lerp(p.opacity, q.opacity, t))
+            });
+        } else {
+            out.push({ ...p, opacity: Math.round(p.opacity * (1 - t)) });
+        }
+    }
+
+    B.forEach((q, j) => {
+        if (used.has(j)) return;
+        out.splice(Math.min(j, out.length), 0, { ...q, opacity: Math.round(q.opacity * t) });
+    });
+
+    return out.filter(p => p.opacity > 0);
+}
+
+
+function addFrame(pieces) {
+    S.frames.push(pieces);
+    $('asmFrameNum').max = S.frames.length - 1;
+    return S.frames.length - 1;
+}
+
+// frame intermedio tra i frame ia e ib (se gia' fatto in questa operazione lo riusa)
+function tweenId(ia, ib, cache) {
+    const ck = ia + '>' + ib;
+    let id = cache ? cache.get(ck) : undefined;
+    if (id === undefined) {
+        id = addFrame(tweenFrames(S.frames[ia] || [], S.frames[ib] || [], 0.5));
+        if (cache) cache.set(ck, id);
+    }
+    return id;
+}
+
+// Mette la voce con il frame intermedio `id` subito dopo la voce p.
+// Con "keep" il tempo di p si divide in due (la durata totale non
+// cambia); se p dura 1 tick non si puo' dividere e il totale cresce.
+function insertEntry(q, p, p2, id, keep) {
+    const A = q[p], B = q[p2];
+    const d = Math.max(1, Math.round(A.duration) || 1);
+    let nd = d;
+    if (keep) {
+        if (d >= 2) { nd = Math.floor(d / 2); A.duration = d - nd; }
+        else nd = 1;
+    }
+    q.splice(p + 1, 0, {
+        id,
+        xOffset: Math.round(((A.xOffset || 0) + (B.xOffset || 0)) / 2),
+        yOffset: Math.round(((A.yOffset || 0) + (B.yOffset || 0)) / 2),
+        duration: nd
+    });
+}
+
+// Crea il frame intermedio tra la voce p e la successiva e lo mette
+// subito dopo p. Ritorna la nuova posizione, o -1.
+function insertTween(name, p, keep) {
+
+    const q = seqRows(name);
+    let p2 = p + 1;
+    if (p2 >= q.length) {
+        if (!S.seqLoop[name] || q.length < 2) return -1;     // ciclo: l'ultimo torna al primo
+        p2 = 0;
+    }
+    const id = tweenId(Math.round(q[p].id), Math.round(q[p2].id), null);
+    insertEntry(q, p, p2, id, keep);
+    return p + 1;
+}
+
+
+function goToEntry(q, at) {
+    S.seqPos = at;
+    S.cur = Math.round(q[at].id);
+    rebuildView();
+    clearSel();
+}
+
+function seqInfo(msg) {
+    S.msg = msg;
+    refresh();
+}
+
+
+// ---- operazioni dei pulsanti -----------------------------------
+
+function opAddFrame() {
+    const name = $('asmSeq').value, q = curSeq(), p = curPos();
+    if (!q || p < 0) return;
+    stopPlay();
+    snapSeq();
+    const e = q[p];
+    const id = addFrame((S.frames[S.cur] || []).map(x => ({ ...x })));
+    q.splice(p + 1, 0, { id, xOffset: e.xOffset || 0, yOffset: e.yOffset || 0, duration: e.duration });
+    markDirty(name);
+    goToEntry(q, p + 1);
+    seqInfo(`Nuovo frame #${id} (copia del #${Math.round(e.id)}) dopo la voce ${p + 1}: ora modificalo`);
+}
+
+function opTween() {
+    const name = $('asmSeq').value, q = curSeq(), p = curPos();
+    if (!q || p < 0) return;
+    stopPlay();
+    snapSeq();
+    const at = insertTween(name, p, $('asmKeepTime').checked);
+    if (at < 0) {
+        S.seqUndo.pop();
+        S.msg = 'È l\'ultimo frame: attiva "ciclo" per fare l\'intermedio verso il primo';
+        updatePanel();
+        return;
+    }
+    markDirty(name);
+    goToEntry(q, at);
+    seqInfo(`Creato il frame intermedio #${S.cur} tra la voce ${p + 1} e la successiva`);
+}
+
+function opDouble() {
+    const name = $('asmSeq').value, q = curSeq();
+    if (!q) return;
+    stopPlay();
+    snapSeq();
+
+    const keep = $('asmKeepTime').checked;
+    const before = seqTotal(q), n0 = S.frames.length, entries0 = q.length;
+    const cache = new Map();
+    const loop = S.seqLoop[name] && q.length > 1;
+
+    // 1) i frame intermedi si creano in ordine di sequenza (numeri crescenti nel CGG)
+    const plan = [];
+    for (let i = 0; i < entries0; i++) {
+        const j = i + 1 < entries0 ? i + 1 : (loop ? 0 : -1);
+        const ia = Math.round(q[i].id), ib = j < 0 ? -1 : Math.round(q[j].id);
+        plan.push(j < 0 || ia === ib ? null : { j, id: tweenId(ia, ib, cache) });   // stesso frame: niente in mezzo
+    }
+    // 2) le voci si inseriscono dall'ultima alla prima: gli inserimenti non spostano quelle ancora da fare
+    for (let i = entries0 - 1; i >= 0; i--) {
+        if (plan[i]) insertEntry(q, i, plan[i].j, plan[i].id, keep);
+    }
+
+    const made = S.frames.length - n0;
+    if (!made) {
+        S.seqUndo.pop();
+        S.msg = 'Nessun frame diverso fra loro: niente da aggiungere';
+        updatePanel();
+        return;
+    }
+    markDirty(name);
+    const at = Math.min(Math.max(curPos(), 0), q.length - 1);
+    S.seqPos = at;
+    S.cur = Math.round(q[at].id);
+    rebuildView();
+    clearSel();
+    seqInfo(`Aggiunti ${made} frame intermedi (#${n0}–#${S.frames.length - 1}) · voci ${entries0} → ${q.length} · ` +
+        `tempo totale ${before} → ${seqTotal(q)} tick`);
+}
+
+function opRemove() {
+    const name = $('asmSeq').value, q = curSeq(), p = curPos();
+    if (!q || p < 0) return;
+    if (q.length <= 1) { S.msg = 'La sequenza deve avere almeno una voce'; updatePanel(); return; }
+    stopPlay();
+    snapSeq();
+    q.splice(p, 1);
+    markDirty(name);
+    goToEntry(q, Math.min(p, q.length - 1));
+    seqInfo(`Tolta la voce ${p + 1} dalla sequenza (il frame resta nel CGG)`);
+}
+
+function opMove(d) {
+    const name = $('asmSeq').value, q = curSeq(), p = curPos();
+    if (!q || p < 0) return;
+    const np = p + d;
+    if (np < 0 || np >= q.length) return;
+    stopPlay();
+    snapSeq();
+    [q[p], q[np]] = [q[np], q[p]];
+    markDirty(name);
+    goToEntry(q, np);
+    seqInfo(`Voce spostata alla posizione ${np + 1}`);
+}
+
+function editEntry(prop, v) {
+    const name = $('asmSeq').value, q = curSeq(), p = curPos();
+    if (!q || p < 0) return;
+    let nv = Number(v);
+    if (!Number.isFinite(nv)) return;
+    nv = prop === 'duration' ? Math.max(1, Math.round(nv)) : Math.round(nv);
+    if (q[p][prop] === nv) { updateSeqBar(); return; }
+    snapSeq();
+    q[p][prop] = nv;
+    markDirty(name);
+    save();
+    updateSeqBar();
+}
+
+async function opMake() {
+    const name = $('asmMake').value;
+    if (!name) return;
+    if ((await readSeq(name)).length) { S.msg = `Il CGS di ${SEQ_NAMES[name]} esiste già`; updatePanel(); return; }
+    const ids = S.frames.map((f, i) => (f.length ? i : -1)).filter(i => i >= 0);
+    if (!ids.length) { S.msg = 'Il CGG è ancora vuoto: monta prima almeno un frame'; updatePanel(); return; }
+    stopPlay();
+    S.seqs[name] = {
+        file: null, orig: null, fname: '', dirty: true,
+        rows: ids.map(id => ({ id, xOffset: 0, yOffset: 0, duration: 6 }))
+    };
+    $('asmSeq').value = name;
+    await setView(name);
+    seqInfo(`Creato il CGS di ${SEQ_NAMES[name]} con ${ids.length} frame da 6 tick: sistema l'ordine e le durate`);
+}
+
+
+// ---- esportazione ----------------------------------------------
+
+function exportOne(name) {
+    const e = S.seqs[name];
+    if (!e || !e.rows.length) return false;
+    download(seqFileName(name), seqText(e.rows));
+    return true;
+}
+
+// piu' file di fila: il browser li scarica uno dopo l'altro
+function downloadMany(jobs) {
+    jobs.forEach(([n, t], i) => setTimeout(() => download(n, t), i * 450));
+}
+
+function exportSeqButton() {
+    const name = $('asmSeq').value;
+    if (curSeq() && exportOne(name)) { S.msg = `Esportato ${seqFileName(name)}`; updatePanel(); return; }
+    const jobs = SEQ_KEYS.filter(n => S.seqs[n] && S.seqs[n].rows.length)
+        .map(n => [seqFileName(n), seqText(S.seqs[n].rows)]);
+    if (!jobs.length) { S.msg = 'Non c\'è nessun CGS da esportare'; updatePanel(); return; }
+    downloadMany(jobs);
+    S.msg = `Esportati ${jobs.length} file CGS`;
+    updatePanel();
+}
+
+function exportAllButton() {
+    const jobs = [['unit_cgg_costruito.csv', framesToCGG(S.frames)]];
+    SEQ_KEYS.forEach(n => {
+        if (S.seqs[n] && S.seqs[n].rows.length) jobs.push([seqFileName(n), seqText(S.seqs[n].rows)]);
+    });
+    downloadMany(jobs);
+    S.msg = `Esportati ${jobs.length} file (CGG + ${jobs.length - 1} CGS)`;
+    updatePanel();
+}
+
+
+// ---- barra della sequenza --------------------------------------
+
+function initSeqUI() {
+
+    const strip = $('asmStrip');
+    const bar = document.createElement('div');
+    bar.id = 'asmSeqBar';
+    bar.className = 'asm-top';
+    bar.style.cssText = 'flex-direction:column;align-items:stretch;gap:4px;font-size:12px;padding:5px 12px';
+    const row = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap';
+    bar.innerHTML =
+        // riga 1: dove siamo, avviso, creazione ed esportazione
+        `<div style="${row}">` +
+        '<b id="asmSeqLbl" style="color:#9ca3af;white-space:nowrap">Sequenza</b>' +
+        '<span id="asmSeqMsg" style="flex:1;min-width:120px;color:#34d399;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>' +
+        '<span id="asmMakeBox" style="display:none;gap:4px;align-items:center">' +
+        '<select id="asmMake"></select>' +
+        '<button id="asmMakeBtn" class="secondary-btn" title="Crea il CGS con tutti i frame non vuoti del CGG">🆕 Crea CGS</button></span>' +
+        '<button id="asmSeqExp" class="secondary-btn" title="Scarica il CGS della sequenza scelta">💾 CGS</button>' +
+        '<button id="asmExpAll" class="secondary-btn" title="Scarica il CGG e tutti i CGS (idle, move, atk)">💾 CGG + CGS</button>' +
+        '</div>' +
+        // riga 2: modifica della sequenza
+        `<div style="${row}">` +
+        '<label title="Quanto resta a schermo questa voce (1 tick = 1/60 di secondo)">Durata ' +
+        '<input type="number" id="asmSeqDur" min="1" style="width:54px" class="needseq"> tick</label>' +
+        '<label title="Spostamento di tutto il frame (CGS)">X <input type="number" id="asmSeqXo" style="width:48px" class="needseq"></label>' +
+        '<label>Y <input type="number" id="asmSeqYo" style="width:48px" class="needseq"></label>' +
+        '<button id="asmSeqLeft" class="secondary-btn needseq" title="Sposta questa voce prima">◀</button>' +
+        '<button id="asmSeqRight" class="secondary-btn needseq" title="Sposta questa voce dopo">▶</button>' +
+        '<button id="asmSeqAdd" class="secondary-btn needseq" ' +
+        'title="Aggiunge subito dopo un nuovo frame (copia di questo) da modificare">➕ Frame</button>' +
+        '<button id="asmSeqTween" class="secondary-btn needseq" ' +
+        'title="Crea un frame a metà strada tra questo e il successivo">✨ Intermedio</button>' +
+        '<button id="asmSeqDouble" class="secondary-btn needseq" ' +
+        'title="Crea un frame intermedio tra ogni coppia di frame: animazione più fluida">✨✨ Raddoppia</button>' +
+        '<button id="asmSeqDel" class="secondary-btn needseq" ' +
+        'title="Toglie questa voce dalla sequenza (il frame resta nel CGG)">✖ Togli</button>' +
+        '<label title="L\'ultimo frame torna al primo: gli intermedi si fanno anche tra ultimo e primo">' +
+        '<input type="checkbox" id="asmSeqLoop" class="needseq"> ciclo</label>' +
+        '<label title="Gli intermedi dividono il tempo del frame invece di allungare l\'animazione">' +
+        '<input type="checkbox" id="asmKeepTime" checked class="needseq"> stesso tempo totale</label>' +
+        '<button id="asmSeqUndo" class="secondary-btn" title="Annulla l\'ultima modifica alla sequenza">↩ Annulla</button>' +
+        '</div>';
+    bar.querySelectorAll('button').forEach(b => { b.style.padding = '3px 8px'; });
+    strip.parentElement.insertBefore(bar, strip.nextSibling);
+
+    $('asmSeqDur').onchange = e => editEntry('duration', e.target.value);
+    $('asmSeqXo').onchange = e => editEntry('xOffset', e.target.value);
+    $('asmSeqYo').onchange = e => editEntry('yOffset', e.target.value);
+    $('asmSeqLeft').onclick = () => opMove(-1);
+    $('asmSeqRight').onclick = () => opMove(1);
+    $('asmSeqAdd').onclick = opAddFrame;
+    $('asmSeqTween').onclick = opTween;
+    $('asmSeqDouble').onclick = opDouble;
+    $('asmSeqDel').onclick = opRemove;
+    $('asmSeqUndo').onclick = undoSeq;
+    $('asmSeqLoop').onchange = e => { S.seqLoop[$('asmSeq').value] = e.target.checked; };
+    $('asmMakeBtn').onclick = opMake;
+    $('asmSeqExp').onclick = exportSeqButton;
+    $('asmExpAll').onclick = exportAllButton;
+}
+
+function updateSeqBar() {
+
+    if (!$('asmSeqBar')) return;
+
+    const name = $('asmSeq').value;
+    const q = curSeq(), p = curPos();
+    const on = !!q && p >= 0;
+
+    document.querySelectorAll('#asmSeqBar .needseq').forEach(el => { el.disabled = !on; });
+    $('asmSeqUndo').disabled = !S.seqUndo.length;
+
+    const tot = q ? seqTotal(q) : 0;
+    $('asmSeqLbl').textContent = q
+        ? `${SEQ_NAMES[name]}: voce ${p + 1} / ${q.length} · ${tot} tick (${(tot / 60).toFixed(2)} s)`
+        : 'Scegli Idle / Move / Attack per aggiungere frame';
+
+    if (on) {
+        const e = q[p];
+        const set = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
+        set('asmSeqDur', Math.round(e.duration) || 1);
+        set('asmSeqXo', e.xOffset || 0);
+        set('asmSeqYo', e.yOffset || 0);
+        $('asmSeqLoop').checked = !!S.seqLoop[name];
+    }
+
+    $('asmSeqExp').textContent = q ? `💾 CGS ${SEQ_NAMES[name]}` : '💾 CGS';
+
+    const mb = $('asmSeqMsg');
+    mb.textContent = S.msg || '';
+    mb.title = S.msg || '';
+
+    // "Crea CGS": solo per le animazioni che non hanno ancora il CGS
+    const missing = SEQ_KEYS.filter(n => !S.seqs[n]);
+    const box = $('asmMakeBox');
+    box.style.display = missing.length ? 'flex' : 'none';
+    const sig = missing.join();
+    if ($('asmMake').dataset.sig !== sig) {
+        $('asmMake').dataset.sig = sig;
+        $('asmMake').innerHTML = missing.map(n => `<option value="${n}">${SEQ_NAMES[n]}</option>`).join('');
+    }
+}
+
+
+// strip con le voci della sequenza (o con tutti i frame)
+function renderStrip() {
+
+    const strip = $('asmStrip');
+    strip.innerHTML = '';
+
+    const q = curSeq();
+
+    if (q) {
+        const p = curPos();
+        q.forEach((r, i) => {
+            const id = Math.round(r.id);
+            const b = document.createElement('button');
+            b.textContent = `${i + 1}·#${id}`;
+            b.title = `Voce ${i + 1} · frame CGG n° ${id} · ${r.duration} tick · ${(S.frames[id] || []).length} pezzi`;
+            b.className = 'asm-chip' + (i === p ? ' on' : '') + ((S.frames[id] || []).length ? '' : ' empty');
+            b.onclick = () => { S.seqPos = i; goFrame(id); };
+            strip.appendChild(b);
+        });
+    } else {
+        viewIds().forEach((id, i) => {
+            const b = document.createElement('button');
+            b.textContent = S.view ? `${i + 1}·#${id}` : String(id);
+            b.title = `Frame CGG n° ${id} (${(S.frames[id] || []).length} pezzi)`;
+            b.className = 'asm-chip' + (id === S.cur ? ' on' : '') + ((S.frames[id] || []).length ? '' : ' empty');
+            b.onclick = () => goFrame(id);
+            strip.appendChild(b);
+        });
+    }
+
+    const on = strip.querySelector('.on');
+    if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 
@@ -403,7 +979,7 @@ function key() { return STORE + S.name + '.' + S.img.width + 'x' + S.img.height;
 
 function save() {
     try {
-        localStorage.setItem(key(), JSON.stringify({ frames: S.frames, rects: S.rects }));
+        localStorage.setItem(key(), JSON.stringify({ frames: S.frames, rects: S.rects, seqs: seqSave() }));
     } catch (e) { /* senza storage si lavora comunque */ }
 }
 
@@ -596,7 +1172,7 @@ function drawFrame() {
 
     const ids = viewIds();
     $('asmFrameLabel').textContent = S.view
-        ? `${SEQ_NAMES[$('asmSeq').value]}: ${ids.indexOf(shown) + 1} / ${ids.length}  ·  frame CGG n° ${shown}  ·  ${f.length} pezzi`
+        ? `${SEQ_NAMES[$('asmSeq').value]}: ${S.play || !curSeq() ? ids.indexOf(shown) + 1 : curPos() + 1} / ${S.play || !curSeq() ? ids.length : curSeq().length}  ·  frame CGG n° ${shown}  ·  ${f.length} pezzi`
         : `Frame ${shown} / ${S.frames.length - 1}  ·  ${f.length} pezzi`;
 }
 
@@ -1097,19 +1673,9 @@ function updatePanel() {
 
     $('asmFrameNum').value = S.cur;
 
-    // striscia con i soli frame dell'animazione scelta
-    const strip = $('asmStrip');
-    strip.innerHTML = '';
-    viewIds().forEach((id, i) => {
-        const b = document.createElement('button');
-        b.textContent = S.view ? `${i + 1}·#${id}` : String(id);
-        b.title = `Frame CGG n° ${id} (${(S.frames[id] || []).length} pezzi)`;
-        b.className = 'asm-chip' + (id === S.cur ? ' on' : '') + ((S.frames[id] || []).length ? '' : ' empty');
-        b.onclick = () => goFrame(id);
-        strip.appendChild(b);
-    });
-    const on = strip.querySelector('.on');
-    if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // striscia con le voci dell'animazione scelta + barra della sequenza
+    renderStrip();
+    updateSeqBar();
 
     // elenco pezzi del frame, con la miniatura di ognuno
     const list = $('asmList');
@@ -1313,6 +1879,16 @@ function duplicatePiece() {
 // avanti / indietro dentro l'animazione scelta
 function step(d) {
     stopPlay();
+    const q = curSeq();
+    if (q && q.length) {
+        const p = curPos();
+        const np = Math.max(0, Math.min(q.length - 1, (p < 0 ? 0 : p) + d));
+        S.seqPos = np;
+        S.cur = Math.round(q[np].id);
+        clearSel();
+        refresh();
+        return;
+    }
     const ids = viewIds();
     if (!ids.length) return;
     const p = posOf(S.cur);
@@ -1347,11 +1923,6 @@ function copyFrom(i) {
 // ------------------------------------------------------------
 // ANTEPRIMA CON I TEMPI DEL CGS
 // ------------------------------------------------------------
-
-async function readSeq(name) {
-    const f = $(name) && $(name).files[0];
-    return f ? Parser.parseCGS(await f.text()) : [];
-}
 
 function stopPlay() {
     if (S.play) { cancelAnimationFrame(S.play.raf); S.play = null; }
@@ -1543,6 +2114,10 @@ export async function openAssembler() {
     S.alpha = tc.getImageData(0, 0, t.width, t.height).data;
 
     const saved = load();
+    S.savedSeqs = (saved && saved.seqs) || {};
+    S.seqs = {};
+    S.seqUndo = [];
+    S.seqPos = 0;
     const n = Math.max(await maxFrameFromCGS(), 1);
 
     S.rects = saved && saved.rects.length ? saved.rects : detectRects(S.alpha, t.width, t.height);
@@ -1562,8 +2137,8 @@ export async function openAssembler() {
     // parto dall'animazione scelta nella pagina principale (se ha il CGS)
     const main = $('select').value;
     let start = 'all';
-    if (['idle', 'move', 'atk'].includes(main) && $(main).files[0]) start = main;
-    else start = ['idle', 'move', 'atk'].find(n => $(n).files[0]) || 'all';
+    if (['idle', 'move', 'atk'].includes(main) && S.seqs[main]) start = main;
+    else start = ['idle', 'move', 'atk'].find(n => S.seqs[n]) || 'all';
 
     $('asmSeq').value = start;
     await setView(start);
@@ -1592,6 +2167,15 @@ function useInAnimator() {
     const dt = new DataTransfer();
     dt.items.add(new File([text], 'unit_cgg_costruito.csv', { type: 'text/csv' }));
     $('cgg').files = dt.files;
+
+    // anche i CGS modificati (frame aggiunti, durate...) vanno nell'animatore
+    for (const n of SEQ_KEYS) {
+        const e = S.seqs[n];
+        if (!e || !e.rows.length || !(e.dirty || !e.file)) continue;
+        const d2 = new DataTransfer();
+        d2.items.add(new File([seqText(e.rows)], seqFileName(n), { type: 'text/csv' }));
+        $(n).files = d2.files;
+    }
 
     closeAssembler();
     $('start').click();
@@ -1646,6 +2230,7 @@ export function initAssembler() {
         if (!f) return;
         const db = Parser.parseCGG(await f.text());
         S.frames = db.map(p => p.map(q => ({ ...q })));
+        S.seqUndo = [];
         while (S.frames.length < Number($('asmFrameNum').max) + 1) S.frames.push([]);
         $('asmFrameNum').max = S.frames.length - 1;
         S.cur = -1;
@@ -1657,6 +2242,7 @@ export function initAssembler() {
 
     bindPanel();
     bindCanvas();
+    initSeqUI();
     initSheetUI();
     bindSheet();
 
