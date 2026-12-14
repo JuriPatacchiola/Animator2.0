@@ -9,71 +9,257 @@
 </head>
 
 <body>
-    <div class="app-container">
-        <aside class="sidebar">
-            <div class="background-logo">
-                <img class="logo" src="assets/img-logo/logo.png" alt="Logo">
+    <div class="app">
+
+        <!-- =====================================================
+             BARRA DEI MENU (come Photoshop: File, Modifica, ...)
+             ===================================================== -->
+        <header class="menubar">
+            <div class="brand" title="2D Animator Pro">
+                <img src="assets/img-logo/logo.png" alt="Animator 2D Pro">
             </div>
 
-
-            <div class="upload-group">
-                <h3>1. File Base (Obbligatori)</h3>
-                <label class="custom-file-upload" id="multiDrop"
-                    title="Seleziona insieme PNG, CGG e i CGS di idle, atk e move (Ctrl+A nella finestra dei file), oppure trascinali sulla pagina. Il tipo di ogni file si riconosce dal nome: ...cgg..., ...idle..., ...atk..., ...move.... Per un'unità in formato .sam seleziona il file .sam insieme a tutti i suoi PNG.">
-                    <input type="file" id="multiFiles" multiple accept=".png,.jpg,.jpeg,.csv,.cgg,.cgs,.sam"> 📥 Carica
-                    TUTTI
-                    i file insieme
-                </label>
-                <label class="custom-file-upload" id="multiDirDrop"
-                    title="Per le unità in formato .sam: scegli la cartella con il file .sam e tutti i suoi frammenti PNG (le sottocartelle si leggono da sole). Si può anche trascinare la cartella sulla pagina.">
-                    <input type="file" id="multiDir" webkitdirectory multiple> 📁 Carica CARTELLA (.sam + PNG)
-                </label>
-                <div id="multiInfo"
-                    style="font-size:11px;line-height:1.5;color:#9ca3af;white-space:pre-line;margin-bottom:10px;word-break:break-all">
-                    Oppure trascina i file sulla pagina.</div>
-                <label class="custom-file-upload">
-                    <input type="file" id="img" accept=".png,.jpg"> 📤 Carica Immagine (PNG)
-                </label>
-                <label class="custom-file-upload">
-                    <input type="file" id="cgg" accept=".csv,.cgg"> 📤 Carica Struttura (CGG)
-                </label>
-                <button id="openAssembler" class="secondary-btn" style="width:100%;margin-top:6px"
-                    title="Per le unità senza file CGG: costruisci i frame a mano dallo sheet">🛠 Non ho il CGG:
-                    costruiscilo</button>
-            </div>
-
-            <div class="upload-group" id="apngBox">
-                <h3>1b. Unità senza file: importa APNG</h3>
-                <label class="custom-file-upload"
-                    title="Per le unità di cui hai solo le animazioni già montate (APNG di idle, atk, move). Scegli i file (anche tutti insieme) o trascinali sulla pagina: il nome deve contenere idle, atk o move (per esempio 10323_idle.png). Ogni fotogramma diventa un disegno che puoi ritoccare con la gomma ed esportare.">
-                    <input type="file" id="apngFiles" multiple accept=".png,image/png"> 🖼 Importa APNG dal PC
-                </label>
-                <label class="custom-file-upload"
-                    title="Hai un solo APNG con tutta l'animazione (idle ripetuto + eventuale scatto in avanti + attacco)? Scegli quello: lo taglio io in idle, move e atk. Poi «Salva come unità» ti dà il PNG, il CGG con tutti i fotogrammi e i tre CGS.">
-                    <input type="file" id="apngDefault" accept=".png,image/png"> 📦 Importa il DEFAULT (un solo APNG con
-                    tutto)
-                </label>
-                <textarea id="apngLinks" rows="3" spellcheck="false"
-                    placeholder="Numero dell'unità (es. 10323) oppure i link degli APNG, uno per riga"
-                    title="Scrivi solo il numero dell'unità (idle, atk e move vengono cercati nella libreria) oppure incolla il link di un APNG (provo anche gli altri due) oppure più link, uno per riga. Se il sito non permette il download dalla pagina, scarica i file a mano e importali dal PC."
-                    style="width:100%;box-sizing:border-box;background:#2a2f3a;color:#e5e7eb;border:1px solid #4b5563;border-radius:4px;padding:6px;font-size:12px;resize:vertical"></textarea>
-                <button id="apngFetch" class="secondary-btn" style="width:100%;margin-top:6px">⬇ Scarica dai
-                    link</button>
-                <details style="margin-top:6px;font-size:11px;color:#9ca3af">
-                    <summary style="cursor:pointer">Il download non funziona? (casella facoltativa)</summary>
-                    <div style="margin-top:4px;line-height:1.4"><b>Normalmente questa casella va lasciata VUOTA</b> (non
-                        ci va il link dell'immagine). Se il sito blocca il download, scarica i file a mano (tasto destro
-                        → «Salva immagine con nome») e usa «Importa APNG dal PC». Solo se conosci un servizio che aggira
-                        il blocco, scrivi qui il suo indirizzo (decidi tu se fidarti):</div>
-                    <input type="text" id="apngProxy" spellcheck="false" placeholder="vuoto (di solito)"
-                        style="width:100%;box-sizing:border-box;margin-top:4px;background:#2a2f3a;color:#e5e7eb;border:1px solid #4b5563;border-radius:4px;padding:5px;font-size:11px">
-                </details>
-                <div id="apngInfo"
-                    style="font-size:11px;line-height:1.5;color:#9ca3af;white-space:pre-line;margin:8px 0;word-break:break-word">
+            <nav class="menus" id="menus">
+                <div class="menu">
+                    <button class="menu-btn" type="button">File</button>
+                    <div class="menu-pop">
+                        <button type="button" data-click="#multiFiles"><i>📥</i>Carica tutti i file dell'unità…<kbd>Ctrl+O</kbd></button>
+                        <button type="button" data-click="#multiDir"><i>📁</i>Carica cartella (.sam + PNG)…</button>
+                        <hr>
+                        <div class="menu-label">Un file alla volta</div>
+                        <button type="button" data-click="#img"><i>🖼</i>Immagine (PNG)…</button>
+                        <button type="button" data-click="#cgg"><i>🧩</i>Struttura (CGG)…</button>
+                        <button type="button" data-click="#idle"><i>🧍</i>Idle (CGS)…</button>
+                        <button type="button" data-click="#atk"><i>⚔️</i>Attack (CGS)…</button>
+                        <button type="button" data-click="#move"><i>🏃</i>Move (CGS)…</button>
+                        <hr>
+                        <div class="menu-label">Unità senza file</div>
+                        <button type="button" data-click="#apngFiles"><i>🖼</i>Importa APNG dal PC…</button>
+                        <button type="button" data-click="#apngDefault"><i>📦</i>Importa il DEFAULT (un solo APNG)…</button>
+                        <hr>
+                        <button type="button" data-click="#downloadImage"><i>🖼️</i>Salva il frame che vedi…</button>
+                        <button type="button" data-click="#apngSave"><i>💾</i>Salva come unità (PNG + CGG + CGS)</button>
+                    </div>
                 </div>
-                <div id="apngSplitBox" hidden
-                    style="margin:0 0 8px 0;padding:6px;border:1px solid #374151;border-radius:6px">
-                    <div style="font-size:11px;color:#9ca3af;line-height:1.4;margin-bottom:6px">
+
+                <div class="menu">
+                    <button class="menu-btn" type="button">Modifica</button>
+                    <div class="menu-pop">
+                        <button type="button" data-click="#eraserToggle" data-tab="eraser"><i>🧽</i>Gomma (accendi / spegni)<kbd>E</kbd></button>
+                        <button type="button" data-click="#eraserUndo"><i>↶</i>Annulla gomma<kbd>Ctrl+Z</kbd></button>
+                        <button type="button" data-click="#eraserRedo"><i>↷</i>Ripeti gomma<kbd>Ctrl+Y</kbd></button>
+                        <hr>
+                        <button type="button" data-click="#openAssembler"><i>🛠</i>Costruisci il CGG…</button>
+                        <hr>
+                        <div class="menu-label">Unità APNG</div>
+                        <button type="button" data-click="#apngFeet"><i>📍</i>Segna i piedi</button>
+                        <button type="button" data-click="#apngCut"><i>✂</i>Togli il logo</button>
+                        <button type="button" data-click="#apngLayerEdit"><i>🖌</i>Correggi personaggio / effetti…</button>
+                    </div>
+                </div>
+
+                <div class="menu">
+                    <button class="menu-btn" type="button">Animazione</button>
+                    <div class="menu-pop">
+                        <button type="button" data-click="#start"><i>▶</i>Avvia animazione</button>
+                        <button type="button" data-click="#togglePause"><i>⏯</i>Pausa / riprendi<kbd>Spazio</kbd></button>
+                        <button type="button" data-click="#prevFrame"><i>⬅</i>Frame precedente<kbd>←</kbd></button>
+                        <button type="button" data-click="#nextFrame"><i>➡</i>Frame successivo<kbd>→</kbd></button>
+                        <hr>
+                        <button type="button" data-click="#resetView"><i>🎯</i>Reset vista (zoom e posizione)<kbd>0</kbd></button>
+                        <button type="button" data-tab="anim"><i>⚙</i>Impostazioni dell'animazione…</button>
+                    </div>
+                </div>
+
+                <div class="menu">
+                    <button class="menu-btn" type="button">Esporta</button>
+                    <div class="menu-pop">
+                        <button type="button" data-fmt-go="site"><i>🌐</i>Per il sito (6 file)…</button>
+                        <button type="button" data-fmt-go="webp"><i>📱</i>WebP animato (iPhone)…</button>
+                        <button type="button" data-fmt-go="gif"><i>🎞️</i>GIF…</button>
+                        <button type="button" data-fmt-go="video"><i>🎬</i>Video WebM…</button>
+                        <button type="button" data-fmt-go="apng"><i>✨</i>APNG trasparente…</button>
+                        <button type="button" data-fmt-go="zip"><i>🗂️</i>PNG di ogni frame (ZIP)…</button>
+                        <button type="button" data-fmt-go="frame"><i>🖼️</i>Solo il frame che vedi…</button>
+                        <hr>
+                        <button type="button" data-click="#viewFrames"><i>👁</i>Anteprima di come esporta…</button>
+                    </div>
+                </div>
+
+                <div class="menu">
+                    <button class="menu-btn" type="button">Finestra</button>
+                    <div class="menu-pop">
+                        <button type="button" data-tab="file"><i>📂</i>Pannello Carica<kbd>1</kbd></button>
+                        <button type="button" data-tab="apng"><i>🖼</i>Pannello APNG<kbd>2</kbd></button>
+                        <button type="button" data-tab="anim"><i>🎬</i>Pannello Animazione<kbd>3</kbd></button>
+                        <button type="button" data-tab="eraser"><i>🧽</i>Pannello Gomma<kbd>4</kbd></button>
+                        <button type="button" data-tab="export"><i>📤</i>Pannello Esporta<kbd>5</kbd></button>
+                    </div>
+                </div>
+
+                <div class="menu">
+                    <button class="menu-btn" type="button">Aiuto</button>
+                    <div class="menu-pop">
+                        <button type="button" data-fn="guide"><i>❓</i>Come si usa (3 passi)</button>
+                        <button type="button" data-fn="keys"><i>⌨</i>Scorciatoie da tastiera</button>
+                    </div>
+                </div>
+            </nav>
+
+            <div class="menubar-right">
+                <span class="workflow" id="workflow" title="I tre passi: carica l'unità, guardala e sistemala, esportala">
+                    <button type="button" data-tab="file" data-step="file"><b>1</b> Carica</button>
+                    <span>›</span>
+                    <button type="button" data-tab="anim" data-step="anim"><b>2</b> Guarda e sistema</button>
+                    <span>›</span>
+                    <button type="button" data-tab="export" data-step="export"><b>3</b> Esporta</button>
+                </span>
+            </div>
+        </header>
+
+        <!-- =====================================================
+             STRUMENTI (colonna di icone a sinistra)
+             ===================================================== -->
+        <aside class="toolbar" id="toolbar">
+            <button type="button" class="tool" data-tool="hand" title="Sposta e zoom (normale)&#10;Trascina = sposta la vista · rotella = zoom">🖐</button>
+            <button type="button" class="tool" data-tool="eraser" data-click="#eraserToggle" data-tab="eraser" title="Gomma (E)&#10;Cancella i pixel che non vuoi. Si apre il pannello Gomma con le opzioni.">🧽</button>
+            <div class="tool-sep"></div>
+            <button type="button" class="tool" data-tool="feet" data-click="#apngFeet" data-tab="apng" title="Segna i piedi (solo unità APNG)&#10;Clicca sulla tela dove poggiano i piedi">📍</button>
+            <button type="button" class="tool" data-tool="cut" data-click="#apngCut" data-tab="apng" title="Togli il logo (solo unità APNG)&#10;Disegna un rettangolo sopra il logo">✂</button>
+            <div class="tool-sep"></div>
+            <button type="button" class="tool" data-click="#openAssembler" title="Costruisci il CGG&#10;Per le unità che non hanno il file CGG">🛠</button>
+            <button type="button" class="tool" data-click="#viewFrames" title="Anteprima di come esporta">👁</button>
+        </aside>
+
+        <!-- =====================================================
+             TELA
+             ===================================================== -->
+        <main class="canvas-container" id="stage">
+            <canvas id="cv"></canvas>
+        </main>
+
+        <div class="empty-hint" id="emptyHint">
+            <div class="empty-card">
+                <div class="empty-icon">📥</div>
+                <h2>Trascina qui i file dell'unità</h2>
+                <p>PNG, CGG e i CGS di idle, atk e move, tutti insieme. Va bene anche una cartella .sam o gli APNG.</p>
+                <div class="empty-actions">
+                    <button type="button" class="btn accent" data-click="#multiFiles">📥 Scegli i file…</button>
+                    <button type="button" class="btn" data-tab="apng">🖼 Ho solo gli APNG</button>
+                    <button type="button" class="btn" data-click="#openAssembler">🛠 Non ho il CGG</button>
+                </div>
+                <ol class="empty-steps">
+                    <li><b>Carica</b> i file (qui o dal menu File)</li>
+                    <li><b>Scegli</b> Idle, Attack o Move nella barra in basso</li>
+                    <li><b>Esporta</b> dal pannello Esporta a destra</li>
+                </ol>
+            </div>
+        </div>
+
+        <!-- =====================================================
+             PANNELLI A SCHEDE (a destra)
+             ===================================================== -->
+        <aside class="dock" id="dock">
+            <nav class="dock-tabs">
+                <button type="button" class="dock-tab" data-tab="file" style="--c:#3b82f6" title="Carica l'unità (1)"><i>📂</i><span>Carica</span></button>
+                <button type="button" class="dock-tab" data-tab="apng" style="--c:#14b8a6" title="Unità senza file: APNG (2)"><i>🖼</i><span>APNG</span></button>
+                <button type="button" class="dock-tab" data-tab="anim" style="--c:#8b5cf6" title="Impostazioni dell'animazione (3)"><i>🎬</i><span>Animazione</span></button>
+                <button type="button" class="dock-tab" data-tab="eraser" style="--c:#ec4899" title="Gomma (4)"><i>🧽</i><span>Gomma</span></button>
+                <button type="button" class="dock-tab" data-tab="export" style="--c:#22c55e" title="Esporta (5)"><i>📤</i><span>Esporta</span></button>
+            </nav>
+
+            <!-- ---------------- 1. CARICA ---------------- -->
+            <section class="dock-page" data-page="file" style="--c:#3b82f6">
+                <header class="page-head">
+                    <h2>📂 Carica l'unità</h2>
+                    <p>Il modo più veloce: scegli <b>tutti i file insieme</b> o trascinali sulla tela.</p>
+                </header>
+
+                <div class="sec">
+                    <label class="custom-file-upload big-drop" id="multiDrop"
+                        title="Seleziona insieme PNG, CGG e i CGS di idle, atk e move (Ctrl+A nella finestra dei file), oppure trascinali sulla pagina. Il tipo di ogni file si riconosce dal nome: ...cgg..., ...idle..., ...atk..., ...move.... Per un'unità in formato .sam seleziona il file .sam insieme a tutti i suoi PNG.">
+                        <input type="file" id="multiFiles" multiple accept=".png,.jpg,.jpeg,.csv,.cgg,.cgs,.sam">
+                        <span class="bd-icon">📥</span>
+                        <span class="bd-title">Carica TUTTI i file insieme</span>
+                        <span class="bd-sub">PNG + CGG + Idle + Atk + Move</span>
+                    </label>
+                    <label class="custom-file-upload" id="multiDirDrop"
+                        title="Per le unità in formato .sam: scegli la cartella con il file .sam e tutti i suoi frammenti PNG (le sottocartelle si leggono da sole). Si può anche trascinare la cartella sulla pagina.">
+                        <input type="file" id="multiDir" webkitdirectory multiple> 📁 Carica una CARTELLA (.sam + PNG)
+                    </label>
+                </div>
+
+                <div class="sec">
+                    <div class="sec-h">Cosa è caricato</div>
+                    <div id="multiInfo" class="info-box checklist">Oppure trascina i file sulla pagina.</div>
+                </div>
+
+                <details class="sec fold">
+                    <summary class="sec-h">Carica un file alla volta</summary>
+                    <div class="file-grid">
+                        <label class="custom-file-upload">
+                            <input type="file" id="img" accept=".png,.jpg"> 🖼 Immagine (PNG)
+                        </label>
+                        <label class="custom-file-upload">
+                            <input type="file" id="cgg" accept=".csv,.cgg"> 🧩 Struttura (CGG)
+                        </label>
+                        <label class="custom-file-upload">
+                            <input type="file" id="idle" accept=".csv,.cgs"> 🧍 Idle
+                        </label>
+                        <label class="custom-file-upload">
+                            <input type="file" id="atk" accept=".csv,.cgs"> ⚔️ Attack
+                        </label>
+                        <label class="custom-file-upload">
+                            <input type="file" id="move" accept=".csv,.cgs"> 🏃 Move
+                        </label>
+                    </div>
+                </details>
+
+                <div class="sec">
+                    <div class="sec-h">Non hai il file CGG?</div>
+                    <button id="openAssembler" class="secondary-btn wide"
+                        title="Per le unità senza file CGG: costruisci i frame a mano dallo sheet">🛠 Costruiscilo dallo sheet</button>
+                    <p class="hint">Hai solo le animazioni già montate (APNG)? Vai nel pannello
+                        <a href="#" data-tab="apng">🖼 APNG</a>.</p>
+                </div>
+            </section>
+
+            <!-- ---------------- 2. APNG ---------------- -->
+            <section class="dock-page" data-page="apng" style="--c:#14b8a6" id="apngBox">
+                <header class="page-head">
+                    <h2>🖼 Unità senza file (APNG)</h2>
+                    <p>Per le unità di cui hai solo le animazioni già montate. <b>Importa</b> → <b>sistema</b> →
+                        <b>salva</b> come unità.</p>
+                </header>
+
+                <div class="sec">
+                    <div class="sec-h"><b class="num">1</b> Importa</div>
+                    <label class="custom-file-upload"
+                        title="Per le unità di cui hai solo le animazioni già montate (APNG di idle, atk, move). Scegli i file (anche tutti insieme) o trascinali sulla pagina: il nome deve contenere idle, atk o move (per esempio 10323_idle.png). Ogni fotogramma diventa un disegno che puoi ritoccare con la gomma ed esportare.">
+                        <input type="file" id="apngFiles" multiple accept=".png,image/png"> 🖼 Importa APNG dal PC
+                    </label>
+                    <label class="custom-file-upload"
+                        title="Hai un solo APNG con tutta l'animazione (idle ripetuto + eventuale scatto in avanti + attacco)? Scegli quello: lo taglio io in idle, move e atk. Poi «Salva come unità» ti dà il PNG, il CGG con tutti i fotogrammi e i tre CGS.">
+                        <input type="file" id="apngDefault" accept=".png,image/png"> 📦 Importa il DEFAULT (un solo APNG con tutto)
+                    </label>
+                    <div class="or">oppure dalla libreria</div>
+                    <textarea id="apngLinks" rows="2" spellcheck="false"
+                        placeholder="Numero dell'unità (es. 10323) oppure i link degli APNG, uno per riga"
+                        title="Scrivi solo il numero dell'unità (idle, atk e move vengono cercati nella libreria) oppure incolla il link di un APNG (provo anche gli altri due) oppure più link, uno per riga. Se il sito non permette il download dalla pagina, scarica i file a mano e importali dal PC."></textarea>
+                    <button id="apngFetch" class="secondary-btn wide">⬇ Scarica dai link</button>
+                    <details class="mini">
+                        <summary>Il download non funziona? (casella facoltativa)</summary>
+                        <div class="hint"><b>Normalmente questa casella va lasciata VUOTA</b> (non ci va il link
+                            dell'immagine). Se il sito blocca il download, scarica i file a mano (tasto destro →
+                            «Salva immagine con nome») e usa «Importa APNG dal PC». Solo se conosci un servizio che
+                            aggira il blocco, scrivi qui il suo indirizzo (decidi tu se fidarti):</div>
+                        <input type="text" id="apngProxy" spellcheck="false" placeholder="vuoto (di solito)">
+                    </details>
+                    <div id="apngInfo" class="info-box"></div>
+                </div>
+
+                <div id="apngSplitBox" class="sec" hidden>
+                    <div class="hint">
                         <b style="color:#e5e7eb">Come ho tagliato il default</b> —
                         <span style="color:#60a5fa">blu = idle</span>,
                         <span style="color:#4ade80">verde = move</span>,
@@ -81,459 +267,232 @@
                         <b>Clic su un fotogramma = da qui inizia l'attacco</b> (quelli prima, dopo l'idle, diventano il
                         move).
                     </div>
-                    <div id="apngStrip" style="display:flex;flex-wrap:wrap;gap:4px;max-height:280px;overflow:auto">
-                    </div>
-                    <div
-                        style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:6px;font-size:11px;color:#9ca3af">
+                    <div id="apngStrip" style="display:flex;flex-wrap:wrap;gap:4px;max-height:240px;overflow:auto"></div>
+                    <div class="row small">
                         <span title="Quanti fotogrammi ha un giro di idle">Idle</span>
-                        <input type="number" id="splitIdle" min="1" step="1" value="1"
-                            style="width:46px;background:#2a2f3a;color:#e5e7eb;border:1px solid #4b5563;border-radius:4px;padding:3px">
+                        <input type="number" id="splitIdle" min="1" step="1" value="1" class="num-in">
                         <span title="Quante volte si ripete il giro di idle all'inizio del default">×</span>
-                        <input type="number" id="splitReps" min="1" step="1" value="1"
-                            style="width:46px;background:#2a2f3a;color:#e5e7eb;border:1px solid #4b5563;border-radius:4px;padding:3px">
-                        <span
-                            title="Quanti fotogrammi di move (lo scatto in avanti) dopo l'idle; 0 = l'unità non ha il move">·
-                            Move</span>
-                        <input type="number" id="splitMove" min="0" step="1" value="0"
-                            style="width:46px;background:#2a2f3a;color:#e5e7eb;border:1px solid #4b5563;border-radius:4px;padding:3px">
+                        <input type="number" id="splitReps" min="1" step="1" value="1" class="num-in">
+                        <span title="Quanti fotogrammi di move (lo scatto in avanti) dopo l'idle; 0 = l'unità non ha il move">· Move</span>
+                        <input type="number" id="splitMove" min="0" step="1" value="0" class="num-in">
                     </div>
-                    <div id="apngSplitInfo" style="font-size:11px;color:#9ca3af;margin-top:4px"></div>
-                </div>
-                <div style="display:flex;gap:4px;margin-bottom:6px">
-                    <button id="apngFeet" class="secondary-btn" style="flex:1;padding:8px 4px;font-size:12px" disabled
-                        title="Clicca sull'anteprima dove poggiano i piedi del personaggio (il centro dell'ombra): quel punto diventa la croce gialla, come per le altre unità. Si ricorda per le prossime importazioni.">📍
-                        Segna i piedi</button>
-                    <button id="apngCut" class="secondary-btn" style="flex:1;padding:8px 4px;font-size:12px" disabled
-                        title="Disegna un rettangolo sopra il logo o la scritta: viene tolto da tutti i fotogrammi di tutte le animazioni e si ricorda per le prossime importazioni. Si può ripetere per più rettangoli.">✂
-                        Togli il logo</button>
-                    <button id="apngReset" class="secondary-btn" style="flex:none;padding:8px 10px;font-size:12px"
-                        disabled
-                        title="Torna alle impostazioni automatiche: dimentica i piedi e i rettangoli che hai segnato tu e azzera gli spostamenti">↺</button>
-                </div>
-                <div
-                    style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;font-size:12px;color:#9ca3af">
-                    <label style="display:flex;align-items:center;gap:4px;cursor:pointer"
-                        title="Spezza ogni fotogramma dove le forme non si toccano: piume, anello, raggi e personaggio diventano pezzi separati nell'atlas PNG e nel CGG (da ritoccare uno per uno). Quello che nel fotogramma è già sovrapposto resta unito: i pezzi originali di un APNG non si possono ricostruire.">
-                        <input type="checkbox" id="apngPieces"> ✂ Dividi in pezzi</label>
-                    <span
-                        title="Due forme più vicine di così restano nello stesso pezzo (0 = si separano solo quelle che non si toccano per niente)">unisci
-                        entro</span>
-                    <input type="number" id="apngGap" min="0" max="12" step="1" value="2"
-                        style="width:44px;background:#2a2f3a;color:#e5e7eb;border:1px solid #4b5563;border-radius:4px;padding:3px">
-                    <span>px</span>
-                </div>
-                <div
-                    style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;font-size:12px;color:#9ca3af">
-                    <label style="display:flex;align-items:center;gap:4px;cursor:pointer"
-                        title="Ogni fotogramma diventa due pezzi sovrapposti: il personaggio e gli effetti (la luce). Rimessi insieme sono identici all'originale. Nell'atlas PNG e nel CGG sono pezzi separati; nello ZIP, in più, due PNG (solo personaggio / soli effetti) per ritoccarli in Photoshop. La luce si trova da sola; con «Correggi…» la sistemi con pennello e bacchetta.">
-                        <input type="checkbox" id="apngLayers"> 🎭 Due strati (personaggio / effetti)</label>
-                    <button id="apngLayerEdit" class="secondary-btn" style="flex:none;padding:4px 8px;font-size:12px"
-                        disabled
-                        title="Apre l'editor: vedi gli effetti in rosa e li correggi con il pennello o la bacchetta (anello, piume, raggi…)">🖌
-                        Correggi…</button>
-                </div>
-                <div style="display:flex;align-items:center;gap:4px;margin-bottom:8px;font-size:11px;color:#9ca3af">
-                    <span title="Sposta tutta l'animazione che stai guardando (le altre restano ferme)">Sposta:</span>
-                    <button class="secondary-btn" data-apng-nudge="-1,0" style="flex:none;padding:4px 8px"
-                        disabled>⬅</button>
-                    <button class="secondary-btn" data-apng-nudge="1,0" style="flex:none;padding:4px 8px"
-                        disabled>➡</button>
-                    <button class="secondary-btn" data-apng-nudge="0,-1" style="flex:none;padding:4px 8px"
-                        disabled>⬆</button>
-                    <button class="secondary-btn" data-apng-nudge="0,1" style="flex:none;padding:4px 8px"
-                        disabled>⬇</button>
-                    <select id="apngStep" disabled
-                        style="flex:1;min-width:0;background:#2a2f3a;color:#e5e7eb;border:1px solid #4b5563;border-radius:4px;padding:4px">
-                        <option value="1">1 px</option>
-                        <option value="2">2 px</option>
-                        <option value="5">5 px</option>
-                        <option value="10" selected>10 px</option>
-                        <option value="20">20 px</option>
-                    </select>
-                </div>
-                <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:12px;color:#9ca3af">
-                    <label for="apngId" style="flex:none"
-                        title="Il numero entra nel nome di tutti i file salvati: unit_anime_10015.png, unit_cgg_10015.csv, unit_idle_cgs_10015.csv…">Numero
-                        unità</label>
-                    <input type="text" id="apngId" inputmode="numeric" spellcheck="false" placeholder="es. 10015"
-                        maxlength="20"
-                        style="flex:1;min-width:0;background:#2a2f3a;color:#e5e7eb;border:1px solid #4b5563;border-radius:4px;padding:5px;font-size:12px">
-                </div>
-                <button id="apngSave" class="secondary-btn" style="width:100%" disabled
-                    title="Trasforma l'unità che vedi in file veri: unit_anime_NUMERO.png + CGG + CGS (in un ZIP, con il «Numero unità» scritto qui sopra nei nomi), con le cancellazioni della gomma già applicate. Poi li carichi quando vuoi con «Carica TUTTI i file insieme».">
-                    💾 Salva come unità (PNG + CGG + CGS)</button>
-            </div>
-
-            <div class="upload-group">
-                <h3>2. Animazioni (CGS)</h3>
-                <label class="custom-file-upload">
-                    <input type="file" id="idle" accept=".csv,.cgs"> 🧍 Idle
-                </label>
-                <label class="custom-file-upload">
-                    <input type="file" id="atk" accept=".csv,.cgs"> ⚔️ Attack
-                </label>
-                <label class="custom-file-upload">
-                    <input type="file" id="move" accept=".csv,.cgs"> 🏃 Move
-                </label>
-            </div>
-
-            <div class="controls">
-                <button id="start" class="primary-btn">▶ AVVIA ANIMAZIONE</button>
-
-                <div class="manual-controls" style="display: flex; gap: 5px; margin-top: 10px;">
-                    <button id="prevFrame" class="secondary-btn" style="flex:1">⬅️</button>
-                    <button id="togglePause" class="secondary-btn" style="flex:2">⏸ PAUSA</button>
-                    <button id="nextFrame" class="secondary-btn" style="flex:1">➡️</button>
+                    <div id="apngSplitInfo" class="hint"></div>
                 </div>
 
-                <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#9ca3af">
-                    <span id="zoomLabel" style="flex:1">Zoom</span>
-                    <button id="resetView" class="secondary-btn" title="Riporta zoom e posizione ai valori iniziali">🎯
-                        Reset vista</button>
-                </div>
-
-                <div class="timeline-container">
-                    <div class="timeline-header">
-                        <label>Frame Timeline</label>
-                        <span id="frameCounter">0 / 0</span>
+                <div class="sec">
+                    <div class="sec-h"><b class="num">2</b> Sistema</div>
+                    <div class="row">
+                        <button id="apngFeet" class="secondary-btn grow" disabled
+                            title="Clicca sull'anteprima dove poggiano i piedi del personaggio (il centro dell'ombra): quel punto diventa la croce gialla, come per le altre unità. Si ricorda per le prossime importazioni.">📍 Segna i piedi</button>
+                        <button id="apngCut" class="secondary-btn grow" disabled
+                            title="Disegna un rettangolo sopra il logo o la scritta: viene tolto da tutti i fotogrammi di tutte le animazioni e si ricorda per le prossime importazioni. Si può ripetere per più rettangoli.">✂ Togli il logo</button>
+                        <button id="apngReset" class="secondary-btn" disabled
+                            title="Torna alle impostazioni automatiche: dimentica i piedi e i rettangoli che hai segnato tu e azzera gli spostamenti">↺</button>
                     </div>
-                    <input type="range" id="timeline" min="0" max="0" value="0">
+                    <div class="row small" title="Sposta tutta l'animazione che stai guardando (le altre restano ferme)">
+                        <span>Sposta</span>
+                        <button class="secondary-btn" data-apng-nudge="-1,0" disabled>⬅</button>
+                        <button class="secondary-btn" data-apng-nudge="1,0" disabled>➡</button>
+                        <button class="secondary-btn" data-apng-nudge="0,-1" disabled>⬆</button>
+                        <button class="secondary-btn" data-apng-nudge="0,1" disabled>⬇</button>
+                        <select id="apngStep" disabled class="grow">
+                            <option value="1">1 px</option>
+                            <option value="2">2 px</option>
+                            <option value="5">5 px</option>
+                            <option value="10" selected>10 px</option>
+                            <option value="20">20 px</option>
+                        </select>
+                    </div>
+                    <div class="row small">
+                        <label class="check"
+                            title="Spezza ogni fotogramma dove le forme non si toccano: piume, anello, raggi e personaggio diventano pezzi separati nell'atlas PNG e nel CGG (da ritoccare uno per uno). Quello che nel fotogramma è già sovrapposto resta unito: i pezzi originali di un APNG non si possono ricostruire.">
+                            <input type="checkbox" id="apngPieces"> ✂ Dividi in pezzi</label>
+                        <span title="Due forme più vicine di così restano nello stesso pezzo (0 = si separano solo quelle che non si toccano per niente)">unisci entro</span>
+                        <input type="number" id="apngGap" min="0" max="12" step="1" value="2" class="num-in">
+                        <span>px</span>
+                    </div>
+                    <div class="row small">
+                        <label class="check"
+                            title="Ogni fotogramma diventa due pezzi sovrapposti: il personaggio e gli effetti (la luce). Rimessi insieme sono identici all'originale. Nell'atlas PNG e nel CGG sono pezzi separati; nello ZIP, in più, due PNG (solo personaggio / soli effetti) per ritoccarli in Photoshop. La luce si trova da sola; con «Correggi…» la sistemi con pennello e bacchetta.">
+                            <input type="checkbox" id="apngLayers"> 🎭 Due strati (personaggio / effetti)</label>
+                        <button id="apngLayerEdit" class="secondary-btn" disabled
+                            title="Apre l'editor: vedi gli effetti in rosa e li correggi con il pennello o la bacchetta (anello, piume, raggi…)">🖌 Correggi…</button>
+                    </div>
                 </div>
 
-                <div id="eraserBox"
-                    style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:#9ca3af;border:1px solid #3b4252;border-radius:8px;padding:8px">
-                    <button id="eraserToggle" class="secondary-btn" style="width:100%;padding:10px;font-size:13px"
-                        title="Cancella i pixel che non vuoi, con un pennello, direttamente sull'animazione. L'animazione si ferma sul fotogramma mostrato (con ⬅️ ➡️ cambi fotogramma). Tasto sinistro = cancella · Alt+clic o tasto destro = ripristina · rotella = zoom · tasto centrale trascinato = sposta la vista · Ctrl+Z / Ctrl+Y = annulla / ripeti · [ e ] = pennello più piccolo / grande. Le cancellazioni valgono in anteprima e in TUTTE le esportazioni; i file originali non vengono toccati.">
-                        🧽 Gomma: spenta
-                    </button>
-                    <div id="eraserOpts" style="display:none;flex-direction:column;gap:6px">
-                        <span style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap"
-                            title="Diametro del pennello in pixel dello sprite. 1 = un solo pixel. Per essere precisi ingrandisci con la rotella: a zoom 100% un pixel dello sprite è un pixel dello schermo.">
-                            <span style="white-space:nowrap">Pennello</span>
-                            <input type="range" id="eraserSize" min="1" max="40" step="1" value="6"
-                                style="flex:1;min-width:60px;margin:0">
-                            <input type="number" id="eraserSizeNum" min="1" max="40" step="1" value="6"
-                                style="flex:none;width:52px;padding:4px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px">
-                            <span>px</span>
-                        </span>
+                <div class="sec">
+                    <div class="sec-h"><b class="num">3</b> Salva come unità</div>
+                    <div class="row small">
+                        <label for="apngId"
+                            title="Il numero entra nel nome di tutti i file salvati: unit_anime_10015.png, unit_cgg_10015.csv, unit_idle_cgs_10015.csv…">Numero unità</label>
+                        <input type="text" id="apngId" inputmode="numeric" spellcheck="false" placeholder="es. 10015"
+                            maxlength="20" class="grow">
+                    </div>
+                    <button id="apngSave" class="primary-btn" disabled
+                        title="Trasforma l'unità che vedi in file veri: unit_anime_NUMERO.png + CGG + CGS (in un ZIP, con il «Numero unità» scritto qui sopra nei nomi), con le cancellazioni della gomma già applicate. Poi li carichi quando vuoi con «Carica TUTTI i file insieme».">💾 Salva come unità (PNG + CGG + CGS)</button>
+                </div>
+            </section>
+
+            <!-- ---------------- 3. ANIMAZIONE ---------------- -->
+            <section class="dock-page" data-page="anim" style="--c:#8b5cf6">
+                <header class="page-head">
+                    <h2>🎬 Animazione</h2>
+                    <p>Idle, Attack e Move si scelgono nella <b>barra in basso</b>. Qui decidi come si muove.</p>
+                </header>
+
+                <div class="sec">
+                    <div class="sec-h">Movimento</div>
+                    <div class="checks">
                         <label
-                            title="«Solo questo fotogramma»: la cancellazione riguarda solo il fotogramma che vedi (gli altri restano com'erano). «Tutto il foglio»: il pixel sparisce da TUTTI i fotogrammi che lo usano (utile per pixel di troppo che compaiono in tutta l'animazione).">
-                            Vale per
-                            <select id="eraserScope"
-                                style="width:100%;padding:6px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px;margin-top:4px">
-                                <option value="frame" selected>Solo questo fotogramma</option>
-                                <option value="sheet">Tutto il foglio (tutti i fotogrammi)</option>
-                            </select>
+                            title="Mentre l'animazione gira, i pezzi si muovono in modo continuo e quelli che compaiono o spariscono (mantello, scie) sfumano. In pausa si vede sempre il frame esatto.">
+                            <input type="checkbox" id="smooth" checked> Morbido (passaggi senza scatti)
                         </label>
                         <label
-                            title="Acceso: il pennello cancella solo il pezzo che si vede in cima in quel punto, quelli sotto restano (non si fanno buchi). Spento: cancella tutto quello che c'è sotto il pennello, fino allo sfondo.">
-                            <input type="checkbox" id="eraserTop"> Solo il pezzo in cima (niente buchi sotto)
+                            title="Tiene ferma l'ombra: il personaggio non scivola di lato tra un frame e l'altro. Nei CGG di solito serve. Nei .sam lo spostamento è quello vero del gioco (per esempio uno scatto in avanti), quindi parte spenta: accendila solo se vuoi l'unità ferma. Ogni formato ricorda la sua scelta.">
+                            <input type="checkbox" id="lock" checked> Blocca a terra (ombra ferma)
                         </label>
-                        <div style="display:flex;gap:6px;flex-wrap:wrap">
-                            <button id="eraserUndo" class="secondary-btn" style="flex:1" title="Annulla (Ctrl+Z)">↶
-                                Annulla</button>
-                            <button id="eraserRedo" class="secondary-btn" style="flex:1"
-                                title="Ripeti (Ctrl+Y o Ctrl+Maiusc+Z)">↷ Ripeti</button>
-                        </div>
-                        <div style="display:flex;gap:6px;flex-wrap:wrap">
-                            <button id="eraserClearFrame" class="secondary-btn" style="flex:1"
-                                title="Toglie le cancellazioni fatte solo su questo fotogramma (si può annullare)">Ripristina
-                                fotogramma</button>
-                            <button id="eraserClearAll" class="secondary-btn" style="flex:1"
-                                title="Toglie TUTTE le cancellazioni di questa unità (si può annullare)">Ripristina
-                                tutto</button>
-                        </div>
+                        <label
+                            title="Le unità che fluttuano hanno l'ombra nel gioco, ma nel CGG molti frame (di solito l'idle) non hanno il pezzo ombra. Con questa casella l'ombra che l'unità ha già in altri frame (stessa forma, posizione e trasparenza) viene aggiunta ai frame che ne sono senza, sia a schermo sia nei file esportati. Il CGG e il .sam non vengono modificati. Vale anche per i .sam (l'ombra è il pezzo piatto sotto a tutto). Se l'unità non ha nessuna ombra non c'è niente da copiare.">
+                            <input type="checkbox" id="autoShadow" checked> Ombra a terra se manca (unità che fluttuano)
+                        </label>
                     </div>
-                    <span id="eraserInfo"
-                        style="font-size:11px;line-height:1.4;color:#9ca3af;white-space:pre-line"></span>
+                    <div class="field">
+                        <span>Passaggio tra i disegni</span>
+                        <select id="samSoft"
+                            title="Quando un pezzo cambia disegno da un frame all'altro (CGG e .sam) non c'e' niente da muovere: puo' solo cambiare. 'Netto' cambia di colpo come nel file: nessuna trasparenza inventata, nessun effetto fantasma. Le dissolvenze mescolano i due disegni per un attimo e si vedono doppie immagini semitrasparenti. I pezzi che sono lo stesso disegno in due frame si muovono sempre in modo continuo. Conta solo quando c'è movimento fluido: «Morbido» sullo schermo, «Esporta fluido» nelle esportazioni.">
+                            <option value="0" selected>Netto, come nel file (consigliato)</option>
+                            <option value="0.3">Dissolvenza breve (sfuma alla fine)</option>
+                            <option value="1">Dissolvenza lunga (per tutto il frame)</option>
+                        </select>
+                    </div>
                 </div>
 
-                <div class="select-wrapper">
-                    <label for="select">Azione Corrente:</label>
-                    <select id="select">
-                        <option value="idle">Idle</option>
-                        <option value="atk">Attack</option>
-                        <option value="move">Move</option>
-                        <option value="all">Completa (idle + move + attack)</option>
-                    </select>
+                <div class="sec"
+                    title="Animazione Completa: quante volte ripetere ogni parte, nell'ordine idle, move, attack. Con 0 la parte viene saltata.">
+                    <div class="sec-h">Animazione «Completa»: ripetizioni</div>
+                    <div class="row small">
+                        <label>Idle <input type="number" id="repIdle" min="0" max="20" value="2" class="num-in"></label>
+                        <label>Move <input type="number" id="repMove" min="0" max="20" value="1" class="num-in"></label>
+                        <label>Atk <input type="number" id="repAtk" min="0" max="20" value="1" class="num-in"></label>
+                    </div>
+                    <p class="hint">Con 0 la parte viene saltata. Vale quando in basso scegli «Completa».</p>
                 </div>
 
-                <div id="samSpeed"
-                    style="display:none;font-size:13px;color:#9ca3af;flex-direction:column;gap:6px;margin-bottom:10px"
+                <div id="samSpeed" class="sec" style="display:none"
                     title="Nel file .sam ogni frame dura un certo numero di tick, ma il file non dice quanto dura un tick. 16,7 ms = 1/60 di secondo (come i CGS); 8,3 ms = 1/120 di secondo (di partenza). Se l'animazione ti sembra lenta abbassa il valore, se veloce alzalo. Vale per l'anteprima e per GIF, APNG, video e PNG.">
-                    <span>Velocità .sam: ms per tick <span style="color:#6b7280">(16,7 = 1/60 s · 8,3 = 1/120
-                            s)</span></span>
-                    <span style="display:flex;align-items:center;gap:8px">
-                        <input type="range" id="samTickRange" min="2" max="40" step="0.1" value="8.3"
-                            style="flex:1;min-width:60px;margin:0">
-                        <input type="number" id="samTickMs" min="2" max="80" step="0.1" value="8.3"
-                            style="flex:none;width:60px;padding:4px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px">
-                        <button id="samTickReset" class="secondary-btn" style="flex:none;padding:4px 8px"
-                            title="Torna a 8,3 ms (1/120 s)">↺</button>
+                    <div class="sec-h">Unità .sam</div>
+                    <span class="hint">Velocità: ms per tick (16,7 = 1/60 s · 8,3 = 1/120 s)</span>
+                    <span class="row">
+                        <input type="range" id="samTickRange" min="2" max="40" step="0.1" value="8.3" class="grow">
+                        <input type="number" id="samTickMs" min="2" max="80" step="0.1" value="8.3" class="num-in w60">
+                        <button id="samTickReset" class="secondary-btn" title="Torna a 8,3 ms (1/120 s)">↺</button>
                     </span>
-                    <span id="samDuration" style="font-size:12px"></span>
-                    <span style="margin-top:4px">Frame da usare</span>
+                    <span id="samDuration" class="hint"></span>
+                    <span class="hint">Frame da usare</span>
                     <select id="samReduce"
-                        style="width:100%;padding:6px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px"
                         title="Il .sam ha moltissimi frame, tanti sono solo passaggi intermedi. 'Frame principali' tiene solo quelli che servono: i passaggi tra l'uno e l'altro li crea il Morbido (movimento fluido), e la durata resta la stessa. I frame dove cambia il disegno restano tutti. Vale per anteprima, GIF, APNG, video e PNG (ZIP).">
                         <option value="0">Tutti i frame del file</option>
                         <option value="0.5">Frame principali · fedele</option>
                         <option value="1" selected>Frame principali · bilanciato (consigliato)</option>
                         <option value="2">Frame principali · pochi</option>
                     </select>
-                    <span id="samReduceInfo"
-                        style="font-size:11px;line-height:1.4;color:#6b7280;white-space:pre-line"></span>
+                    <span id="samReduceInfo" class="hint" style="white-space:pre-line"></span>
                 </div>
+            </section>
 
-                <div style="font-size:13px;color:#9ca3af;display:flex;flex-direction:column;gap:6px;margin-bottom:10px">
-                    <span>Passaggio tra i disegni</span>
-                    <select id="samSoft"
-                        style="width:100%;padding:6px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px"
-                        title="Quando un pezzo cambia disegno da un frame all'altro (CGG e .sam) non c'e' niente da muovere: puo' solo cambiare. 'Netto' cambia di colpo come nel file: nessuna trasparenza inventata, nessun effetto fantasma. Le dissolvenze mescolano i due disegni per un attimo e si vedono doppie immagini semitrasparenti. I pezzi che sono lo stesso disegno in due frame si muovono sempre in modo continuo. Conta solo quando c'è movimento fluido: «Morbido» sullo schermo, «Esporta fluido» nelle esportazioni.">
-                        <option value="0" selected>Netto, come nel file (consigliato)</option>
-                        <option value="0.3">Dissolvenza breve (sfuma alla fine)</option>
-                        <option value="1">Dissolvenza lunga (per tutto il frame)</option>
-                    </select>
-                </div>
+            <!-- ---------------- 4. GOMMA ---------------- -->
+            <section class="dock-page" data-page="eraser" style="--c:#ec4899">
+                <header class="page-head">
+                    <h2>🧽 Gomma</h2>
+                    <p>Cancella i pixel che non vuoi. Metti in <b>pausa</b> sul fotogramma giusto, poi passa il
+                        pennello sulla tela.</p>
+                </header>
 
-                <div title="Animazione Completa: quante volte ripetere ogni parte, nell'ordine idle, move, attack. Con 0 la parte viene saltata."
-                    style="font-size:13px;color:#9ca3af;display:flex;flex-direction:column;gap:6px">
-                    Completa: ripetizioni
-                    <div style="display:flex;gap:10px;flex-wrap:wrap">
-                        <label>Idle <input type="number" id="repIdle" min="0" max="20" value="2"
-                                style="width:52px;padding:4px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px"></label>
-                        <label>Move <input type="number" id="repMove" min="0" max="20" value="1"
-                                style="width:52px;padding:4px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px"></label>
-                        <label>Atk <input type="number" id="repAtk" min="0" max="20" value="1"
-                                style="width:52px;padding:4px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px"></label>
-                    </div>
-                </div>
-
-                <div class="smooth-controls" style="display: flex; flex-direction: column; gap: 6px; margin-top: 10px;">
-                    <label
-                        title="Mentre l'animazione gira, i pezzi si muovono in modo continuo e quelli che compaiono o spariscono (mantello, scie) sfumano. In pausa si vede sempre il frame esatto.">
-                        <input type="checkbox" id="smooth" checked> Morbido (passaggi senza scatti)
-                    </label>
-                    <label
-                        title="Tiene ferma l'ombra: il personaggio non scivola di lato tra un frame e l'altro. Nei CGG di solito serve. Nei .sam lo spostamento è quello vero del gioco (per esempio uno scatto in avanti), quindi parte spenta: accendila solo se vuoi l'unità ferma. Ogni formato ricorda la sua scelta.">
-                        <input type="checkbox" id="lock" checked> Blocca a terra (ombra ferma)
-                    </label>
-                    <label
-                        title="Le unità che fluttuano hanno l'ombra nel gioco, ma nel CGG molti frame (di solito l'idle) non hanno il pezzo ombra. Con questa casella l'ombra che l'unità ha già in altri frame (stessa forma, posizione e trasparenza) viene aggiunta ai frame che ne sono senza, sia a schermo sia nei file esportati. Il CGG e il .sam non vengono modificati. Vale anche per i .sam (l'ombra è il pezzo piatto sotto a tutto). Se l'unità non ha nessuna ombra non c'è niente da copiare.">
-                        <input type="checkbox" id="autoShadow" checked> Ombra a terra se manca (unità che fluttuano)
-                    </label>
-                </div>
-
-                <!-- Bottone aggiornato per Soluzione 2 -->
-                <button id="downloadImage" class="primary-btn"
-                    style="margin-top: 10px; background: linear-gradient(135deg, #3b82f6, #2563eb);">
-                    🖼️ SALVA FRAME CON NOME...
-                </button>
-
-                <div class="gif-controls" style="display: flex; flex-direction: column; gap: 6px; margin-top: 14px;">
-                    <div class="select-wrapper">
-                        <label for="gifFps">Esporta: fotogrammi al secondo</label>
-                        <select id="gifFps">
-                            <option value="50" selected>50 (molto fluida)</option>
-                            <option value="33.33">33 (regolare)</option>
-                            <option value="25">25 (regolare)</option>
-                        </select>
-                    </div>
-                    <label
-                        title="Aggiunge i fotogrammi intermedi tra un frame del CGS e il successivo: l'animazione scorre fluida invece che a scatti (es. 10 immagini in 0,8 s). Tolto, l'esportazione ripete esattamente i frame del file. Vale per GIF, APNG e video; il PNG (ZIP) ha sempre i frame esatti.">
-                        <input type="checkbox" id="exportSmooth" checked> Esporta fluido (fotogrammi intermedi)
-                    </label>
-                    <div class="select-wrapper">
-                        <label for="gifScale">Esporta: ingrandimento (6× e più per video grandi)</label>
-                        <select id="gifScale">
-                            <option value="view" selected>Come lo zoom dello schermo (consigliato)</option>
-                            <option value="view-half">Metà dello zoom dello schermo (file 4× più leggero)</option>
-                            <option value="locked">Zoom del modello (bloccato)</option>
-                            <option value="1">1×</option>
-                            <option value="2">2×</option>
-                            <option value="3">3×</option>
-                            <option value="4">4×</option>
-                            <option value="6">6×</option>
-                            <option value="8">8×</option>
-                            <option value="10">10×</option>
-                        </select>
-                    </div>
-                    <label
-                        title="La GIF si decodifica sull'intera tela a ogni fotogramma: il costo cresce con i pixel (circa 3 ms per megapixel), non con il contenuto. Oltre ~4-6 megapixel a 50 fps rallenta e scatta. Con il limite attivo, se l'area e' piu' grande l'ingrandimento si riduce da solo (stessa inquadratura e stesso CSS, meno pixel). Sotto il limite non cambia niente.">
-                        <input type="checkbox" id="gifLimit" checked> GIF fluida: massimo
-                        <input type="number" id="gifLimitMp" value="3" min="0.5" max="30" step="0.5"
-                            style="width:56px;padding:4px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px">
-                        megapixel
-                    </label>
-                    <div style="display:flex;flex-direction:column;gap:6px;font-size:13px">
-                        <div style="background:#12151b;border:1px solid #2e3340;border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:6px"
-                            title="Fissa UNA VOLTA zoom, posizione e area: poi ogni unita' esce con la stessa dimensione, lo stesso zoom e il personaggio nello stesso punto, anche se cambi zoom o sposti la vista.">
-                            <button id="lockTemplate" class="primary-btn"
-                                style="padding:10px;font-size:13px;background:linear-gradient(135deg,#0ea5e9,#0369a1)">
-                                🔒 Blocca come modello per tutte le unità
-                            </button>
-                            <label style="font-size:12px;color:#9ca3af">Spazio extra attorno al riquadro
-                                <input type="number" id="tplExtra" value="40" min="0" max="300" step="10"
-                                    style="width:60px;padding:4px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px">
-                                %
-                            </label>
-                        </div>
-                        <label
-                            title="Esporta esattamente quello che vedi nel riquadro scuro, con lo zoom e la posizione di adesso: sposta e zooma finche' il personaggio sta come vuoi. Ha la precedenza sull'area fissa.">
-                            <input type="checkbox" id="areaScreen"> Come lo schermo (stesso zoom e posizione)
-                        </label>
-                        <label
-                            title="Con 'Come lo schermo' il file e' grande quanto tutto lo schermo (es. 3594x1858 px) anche se il personaggio e' piccolo: il browser fa fatica a riprodurlo e va a scatti. Qui si toglie il vuoto attorno al personaggio: i pixel sono gli stessi, il file e' molto piu' piccolo e leggero. Il CSS qui sotto si aggiorna da solo (cambia per ogni unita').">
-                            <input type="checkbox" id="areaCrop"> Ritaglia intorno al personaggio (file leggero)
-                        </label>
-                        <button id="anchorFromScreen" class="secondary-btn"
-                            title="Prende la posizione X / Y da dove hai messo il personaggio nell'area di lavoro (per esempio al centro).">
-                            📍 Posizione = come la vedo sullo schermo
-                        </button>
-                        <button id="growArea" class="secondary-btn"
-                            title="Allarga l'area fissa (mai la restringe) per contenere tutte le animazioni di questa unita' senza tagli. Premilo per ogni unita': l'area diventa quella che le contiene tutte, con i piedi sempre nello stesso punto.">
-                            ↔️ Allarga area per questa unità
-                        </button>
-                        <label
-                            title="Se un'animazione esce dal riquadro che vedi, l'area si allarga in modo uguale a destra e a sinistra (e sopra e sotto), cosi' non si taglia niente e il personaggio resta dove l'hai messo. Lo zoom e' quello che hai adesso.">
-                            <input type="checkbox" id="areaExtra" checked> + spazio extra se serve (niente tagli)
-                        </label>
-                        <span id="areaInfo" style="font-size:12px;color:#facc15"></span>
-                        <div id="cssBox"
-                            style="display:none;background:#12151b;border:1px solid #2e3340;border-radius:6px;padding:8px;font-size:12px;color:#9ca3af"
-                            title="Se il contenitore ha le proporzioni dell'area di lavoro (position: relative; overflow: hidden) e il video e' position: absolute, questi sono i valori giusti: il personaggio esce grande come qui.">
-                            CSS del video nel tuo progetto
-                            <pre id="cssText" style="margin:6px 0;color:#facc15;white-space:pre-wrap"></pre>
-                            <button id="copyCss" class="secondary-btn" style="padding:6px">📋 Copia</button>
-                        </div>
-                        <label
-                            title="Spento: l'area contiene tutte le animazioni dell'unita'. Acceso: usa la dimensione scelta qui sotto, uguale per tutte le unita'; la vedi sullo schermo come rettangolo giallo tratteggiato.">
-                            <input type="checkbox" id="areaFixed"> Area fissa (rettangolo giallo)
-                        </label>
-                        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:#9ca3af">
-                            <input type="number" id="areaW" value="300" min="16" max="3000" step="10"
-                                style="width:64px;padding:4px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px"
-                                title="Larghezza"> ×
-                            <input type="number" id="areaH" value="300" min="16" max="3000" step="10"
-                                style="width:64px;padding:4px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px"
-                                title="Altezza"> px
-                            <span
-                                title="Dove sta il punto di appoggio del personaggio (la croce gialla) dentro l'area, da sinistra: 50% = al centro">posizione
-                                X
-                                <input type="number" id="areaX" value="50" min="5" max="95" step="5"
-                                    style="width:64px;padding:4px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px">
-                                %</span>
-                            <span title="Dove sta il punto di appoggio dall'alto: 50% = al centro, 80% = in basso">Y
-                                <input type="number" id="areaFeet" value="80" min="5" max="95" step="5"
-                                    style="width:64px;padding:4px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px">
-                                %</span>
-                        </div>
-                    </div>
-                    <div
-                        style="display:flex;flex-direction:column;gap:6px;background:#12151b;border:1px solid #2e3340;border-radius:6px;padding:8px">
-                        <label
-                            title="Colore dello sfondo: serve per GIF, video WebM e (se spunti la casella sotto) APNG / PNG. Con la GIF fonde anche bordi morbidi e ombra.">
-                            Sfondo: colore <input type="color" id="gifBg" value="#0f1218">
-                            <span id="bgPreview" title="Anteprima: scacchiera = trasparente"
-                                style="display:inline-block;width:42px;height:20px;border:1px solid #4b5563;border-radius:4px;vertical-align:middle;margin-left:6px;background-color:#fff;background-image:linear-gradient(45deg,#9ca3af 25%,transparent 25%,transparent 75%,#9ca3af 75%),linear-gradient(45deg,#9ca3af 25%,transparent 25%,transparent 75%,#9ca3af 75%);background-size:10px 10px;background-position:0 0,5px 5px;position:relative;overflow:hidden"><span
-                                    id="bgPreviewFill"
-                                    style="position:absolute;inset:0;background:#0f1218"></span></span>
-                        </label>
-                        <label
-                            title="0% = sfondo trasparente, 100% = sfondo pieno. WebM, APNG e PNG hanno la trasparenza vera. La GIF puo' solo 'trasparente o pieno': con i valori intermedi l'opacita' e' simulata con una retinatura a puntini (a 50% un puntino sì e uno no).">
-                            <span style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">
-                                <span style="white-space:nowrap">Sfondo: opacità</span>
-                                <input type="range" id="bgAlpha" min="0" max="100" step="5" value="100"
-                                    style="flex:1;min-width:60px;margin:0">
-                                <input type="number" id="bgAlphaNum" min="0" max="100" step="5" value="100"
-                                    style="flex:none;width:54px;padding:4px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px">
-                                <span>%</span>
-                            </span>
-                        </label>
-                        <label
-                            title="Con lo sfondo trasparente la GIF non ha mezze trasparenze. 'Solo l'ombra': l'ombra sotto l'unita' e' semitrasparente a puntini (resta leggera come nel WebM) e tutto il resto e' netto. 'TUTTO a puntini': anche le fiamme e gli effetti semitrasparenti sono a puntini (sconsigliato). 'Nessun puntino': tutto o niente (l'ombra diventa una macchia nera piena). Vale solo con lo sfondo a 0%.">
-                            GIF trasparente: semitrasparenze
-                            <select id="gifSoft"
-                                style="width:100%;padding:6px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px;margin-top:4px">
-                                <option value="shadow" selected>Solo l'ombra a puntini (consigliato)</option>
-                                <option value="all">TUTTO a puntini (ombra, fiamme, effetti)</option>
-                                <option value="off">Nessun puntino (tutto o niente)</option>
+                <div id="eraserBox" class="sec">
+                    <button id="eraserToggle" class="secondary-btn wide big"
+                        title="Cancella i pixel che non vuoi, con un pennello, direttamente sull'animazione. L'animazione si ferma sul fotogramma mostrato (con ⬅️ ➡️ cambi fotogramma). Tasto sinistro = cancella · Alt+clic o tasto destro = ripristina · rotella = zoom · tasto centrale trascinato = sposta la vista · Ctrl+Z / Ctrl+Y = annulla / ripeti · [ e ] = pennello più piccolo / grande. Le cancellazioni valgono in anteprima e in TUTTE le esportazioni; i file originali non vengono toccati.">
+                        🧽 Gomma: spenta
+                    </button>
+                    <div id="eraserOpts" style="display:none;flex-direction:column;gap:8px">
+                        <span class="row"
+                            title="Diametro del pennello in pixel dello sprite. 1 = un solo pixel. Per essere precisi ingrandisci con la rotella: a zoom 100% un pixel dello sprite è un pixel dello schermo.">
+                            <span>Pennello</span>
+                            <input type="range" id="eraserSize" min="1" max="40" step="1" value="6" class="grow">
+                            <input type="number" id="eraserSizeNum" min="1" max="40" step="1" value="6" class="num-in">
+                            <span>px</span>
+                        </span>
+                        <label class="field"
+                            title="«Solo questo fotogramma»: la cancellazione riguarda solo il fotogramma che vedi (gli altri restano com'erano). «Tutto il foglio»: il pixel sparisce da TUTTI i fotogrammi che lo usano (utile per pixel di troppo che compaiono in tutta l'animazione).">
+                            <span>Vale per</span>
+                            <select id="eraserScope">
+                                <option value="frame" selected>Solo questo fotogramma</option>
+                                <option value="sheet">Tutto il foglio (tutti i fotogrammi)</option>
                             </select>
                         </label>
-                        <div style="font-size:11px;color:#9ca3af;line-height:1.4">
-                            0% = sfondo trasparente · 100% = sfondo pieno. Vale per <b>GIF</b> e
-                            <b>Video WebM</b> (con "Video: sfondo trasparente" tolto).<br>
-                            <b>Per la GIF con solo l'ombra morbida:</b> opacità <b>0%</b> e
-                            "Solo l'ombra a puntini": i puntini compaiono solo sull'ombra.
-                            Con valori intermedi i puntini coprono <b>tutta l'area</b>.
+                        <label class="check"
+                            title="Acceso: il pennello cancella solo il pezzo che si vede in cima in quel punto, quelli sotto restano (non si fanno buchi). Spento: cancella tutto quello che c'è sotto il pennello, fino allo sfondo.">
+                            <input type="checkbox" id="eraserTop"> Solo il pezzo in cima (niente buchi sotto)
+                        </label>
+                        <div class="row">
+                            <button id="eraserUndo" class="secondary-btn grow" title="Annulla (Ctrl+Z)">↶ Annulla</button>
+                            <button id="eraserRedo" class="secondary-btn grow" title="Ripeti (Ctrl+Y o Ctrl+Maiusc+Z)">↷ Ripeti</button>
                         </div>
-                        <label
-                            title="APNG e PNG di solito sono trasparenti. Spunta per dar loro lo stesso sfondo (colore + opacità) scelto qui sopra.">
-                            <input type="checkbox" id="bgAll"> Applica lo sfondo anche a APNG / PNG
-                        </label>
+                        <div class="row">
+                            <button id="eraserClearFrame" class="secondary-btn grow"
+                                title="Toglie le cancellazioni fatte solo su questo fotogramma (si può annullare)">Ripristina fotogramma</button>
+                            <button id="eraserClearAll" class="secondary-btn grow"
+                                title="Toglie TUTTE le cancellazioni di questa unità (si può annullare)">Ripristina tutto</button>
+                        </div>
                     </div>
-                    <div id="samSoftWarn"
-                        style="display:none;font-size:12px;line-height:1.4;color:#fbbf24;background:#2a2312;border:1px solid #92400e;border-radius:6px;padding:8px">
-                    </div>
-                    <button id="viewFrames" class="secondary-btn"
-                        title="Anteprima di come verrà esportato: guardi l'animazione che finisce davvero in GIF, APNG e video (stesso calcolo dell'esportazione, stessi tempi) oppure scorri i frame uno per uno su scacchiera; segna quelli con pezzi semitrasparenti o vuoti.">
-                        👁 Anteprima di come esporta
-                    </button>
-                    <button id="downloadGif" class="primary-btn"
-                        style="background: linear-gradient(135deg, #10b981, #059669);">
-                        🎞️ ESPORTA GIF
-                    </button>
-                    <div id="webpBox" style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:#9ca3af">
-                        <label
-                            title="Come i tuoi WebP di riferimento (v4): area stretta attorno all'animazione scelta (misurata sui pixel veri, niente tagliato), solo i fotogrammi veri con i loro tempi (senza i passaggi intermedi), ogni fotogramma salva solo la parte che cambia (senza perdita) e il file resta sotto il peso massimo: se è troppo pesante lo zoom scende da solo di un numero intero alla volta.">
-                            <input type="checkbox" id="webpCompact" checked> WebP compatto (file piccolo)
-                        </label>
-                        <label id="webpMaxKbRow"
-                            title="Peso massimo del file. Se il WebP lo supera, lo zoom scende (poi, se serve, la qualità). 0 = nessun limite. Non è la regola dell'iPhone (quella è la memoria, w×h×fotogrammi×4 sotto ~300 MB: la controlla «Esporta per il sito»).">
-                            Peso massimo (KB)
-                            <input type="number" id="webpMaxKb" min="0" max="50000" step="64" value="2048"
-                                style="width:76px;padding:4px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px">
-                        </label>
-                        <label
-                            title="Misura i pixel veri di tutte le animazioni dell'unità (anche le più lunghe o larghe: scie, attacchi, bagliori), inquadra esattamente quello spazio, uguale per tutte le animazioni, e ingrandisce a numero intero: il personaggio riempie il video, i pixel restano nitidi e niente viene tagliato. Con «WebP compatto» l'area è quella della sola animazione scelta.">
-                            <input type="checkbox" id="webpZoom" checked> WebP: zoom automatico sul personaggio
-                        </label>
-                        <label
-                            title="Misura in pixel del lato più lungo del WebP (l'ingrandimento è sempre un numero intero: l'uscita si avvicina a questo valore senza superarlo).">
-                            Lato lungo (px)
-                            <input type="number" id="webpTarget" min="200" max="4096" step="10" value="1080"
-                                style="width:76px;padding:4px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px">
-                        </label>
-                        <label
-                            title="«Senza perdita» tiene i colori identici (nessun colore rovinato) ed è la scelta consigliata. Le altre rendono il file più leggero ma possono sporcare i bordi dei pixel.">
-                            Qualità
-                            <select id="webpQuality"
-                                style="width:100%;padding:6px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px;margin-top:4px">
-                                <option value="1" selected>Senza perdita (consigliato)</option>
-                                <option value="0.92">Alta (file più leggero)</option>
-                                <option value="0.8">Media (file leggerissimo)</option>
-                            </select>
-                        </label>
-                    </div>
-                    <button id="downloadWebp" class="primary-btn"
-                        title="WebP animato: colori pieni, trasparenza vera e tempi esatti, un solo giro dell'animazione in ciclo. Si apre su iPhone (Safari), Chrome, Edge e Firefox. Sfondo come lo scegli qui sopra (opacità 0% = trasparente)."
-                        style="background: linear-gradient(135deg, #0ea5e9, #0369a1);">
-                        🖼️ ESPORTA WebP (iPhone, animato)
-                    </button>
-                    <span id="webpInfo" style="font-size:11px;line-height:1.4;color:#9ca3af"></span>
-                    <div id="siteBox"
-                        style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:#9ca3af;border:1px solid #3b4252;border-radius:8px;padding:8px">
-                        <label
+                    <span id="eraserInfo" class="hint" style="white-space:pre-line"></span>
+                </div>
+
+                <div class="sec">
+                    <div class="sec-h">Mouse sulla tela</div>
+                    <ul class="keys">
+                        <li><kbd>clic</kbd> cancella</li>
+                        <li><kbd>Alt+clic</kbd> o <kbd>tasto destro</kbd> ripristina</li>
+                        <li><kbd>rotella</kbd> zoom · <kbd>tasto centrale</kbd> sposta</li>
+                        <li><kbd>[</kbd> <kbd>]</kbd> pennello più piccolo / grande</li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- ---------------- 5. ESPORTA ---------------- -->
+            <section class="dock-page" data-page="export" style="--c:#22c55e" id="exportPage">
+                <header class="page-head">
+                    <h2>📤 Esporta</h2>
+                    <p><b>Scegli il formato</b>, controlla le sue impostazioni e premi il pulsante verde.</p>
+                </header>
+
+                <div id="samSoftWarn"
+                    style="display:none;font-size:12px;line-height:1.4;color:#fbbf24;background:#2a2312;border:1px solid #92400e;border-radius:6px;padding:8px">
+                </div>
+
+                <div class="fmt-picker" id="fmtPicker">
+                    <button type="button" data-fmt="site"><i>🌐</i>Sito</button>
+                    <button type="button" data-fmt="webp"><i>📱</i>WebP</button>
+                    <button type="button" data-fmt="gif"><i>🎞️</i>GIF</button>
+                    <button type="button" data-fmt="video"><i>🎬</i>Video</button>
+                    <button type="button" data-fmt="apng"><i>✨</i>APNG</button>
+                    <button type="button" data-fmt="zip"><i>🗂️</i>PNG ZIP</button>
+                    <button type="button" data-fmt="frame"><i>🖼️</i>1 frame</button>
+                </div>
+
+                <!-- un blocco per formato: si vede solo quello scelto -->
+                <div class="sec fmt-block" data-fmt-block="site">
+                    <p class="fmt-desc">I 6 file per il sito (default, idle e atk, ognuno in .webm e .webp), stessa tela
+                        per tutte e 3 le animazioni, sfondo trasparente.</p>
+                    <div id="siteBox" class="stack">
+                        <label class="field"
                             title="Nome dell'unità per i file: Nome-Unita-default / -idle / -atk. Gli spazi diventano trattini (es. «Fencer Vargas» → Fencer-Vargas-idle.webm). Viene proposto dal nome della cartella o del file caricato.">
-                            Nome unità (per i file del sito)
-                            <input type="text" id="siteName" placeholder="es. Fencer Vargas"
-                                style="width:100%;box-sizing:border-box;padding:6px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px;margin-top:4px">
+                            <span>Nome unità (per i file del sito)</span>
+                            <input type="text" id="siteName" placeholder="es. Fencer Vargas">
                         </label>
-                        <label
+                        <label class="field"
                             title="Quanto grande esce il personaggio nei 6 file. ×1 = esattamente le misure dei dati dell'animatore (piccolo). ×2 = ingrandimento a numero intero con pixel netti (nessuna sfocatura): è la grandezza dei tuoi WebP v4. «Auto» sceglie la più grande (fino a ×4) che tiene ogni .webp sotto i 300 MB di memoria dell'iPhone. La tela comune resta uguale per le 3 animazioni.">
-                            Grandezza del personaggio
-                            <select id="siteScale"
-                                style="width:100%;padding:6px;background:#2a2f3a;color:#fff;border:1px solid #4b5563;border-radius:4px;margin-top:4px">
+                            <span>Grandezza del personaggio</span>
+                            <select id="siteScale">
                                 <option value="1">×1 (piccolo)</option>
                                 <option value="2" selected>×2 (normale)</option>
                                 <option value="3">×3 (grande)</option>
@@ -542,38 +501,276 @@
                             </select>
                         </label>
                         <button id="downloadSite" class="primary-btn"
-                            title="Crea in un colpo solo i 6 file per il sito (default, idle e atk, ognuno in .webm e .webp): stessa tela per tutte e 3 le animazioni, grandezza a scelta (×2 di partenza), sfondo trasparente, tempi originali, ciclo infinito. Scegli la cartella dove salvarli (se il browser non lo permette, scarichi uno ZIP). Alla fine mostra i controlli."
-                            style="background: linear-gradient(135deg, #8b5cf6, #6d28d9);">
-                            🌐 ESPORTA PER IL SITO (6 file)
+                            title="Crea in un colpo solo i 6 file per il sito (default, idle e atk, ognuno in .webm e .webp): stessa tela per tutte e 3 le animazioni, grandezza a scelta (×2 di partenza), sfondo trasparente, tempi originali, ciclo infinito. Scegli la cartella dove salvarli (se il browser non lo permette, scarichi uno ZIP). Alla fine mostra i controlli.">
+                            🌐 Esporta per il sito (6 file)
                         </button>
-                        <span id="siteInfo" style="font-size:11px;line-height:1.4;color:#9ca3af"></span>
+                        <span id="siteInfo" class="hint"></span>
                     </div>
-                    <label
-                        title="Video WebM con sfondo trasparente (si vede su browser Chrome/Edge/Firefox e in alcuni programmi). Se tolto, usa il colore e l'opacità di sfondo scelti.">
-                        <input type="checkbox" id="videoTransparent" checked> Video: sfondo trasparente
-                    </label>
+                </div>
+
+                <div class="sec fmt-block" data-fmt-block="webp">
+                    <p class="fmt-desc">WebP animato: colori pieni, trasparenza vera e tempi esatti. Si apre su iPhone
+                        (Safari), Chrome, Edge e Firefox.</p>
+                    <div id="webpBox" class="checks">
+                        <label
+                            title="Come i tuoi WebP di riferimento (v4): area stretta attorno all'animazione scelta (misurata sui pixel veri, niente tagliato), solo i fotogrammi veri con i loro tempi (senza i passaggi intermedi), ogni fotogramma salva solo la parte che cambia (senza perdita) e il file resta sotto il peso massimo: se è troppo pesante lo zoom scende da solo di un numero intero alla volta.">
+                            <input type="checkbox" id="webpCompact" checked> WebP compatto (file piccolo)
+                        </label>
+                        <label id="webpMaxKbRow" class="row"
+                            title="Peso massimo del file. Se il WebP lo supera, lo zoom scende (poi, se serve, la qualità). 0 = nessun limite. Non è la regola dell'iPhone (quella è la memoria, w×h×fotogrammi×4 sotto ~300 MB: la controlla «Esporta per il sito»).">
+                            <span class="grow">Peso massimo (KB)</span>
+                            <input type="number" id="webpMaxKb" min="0" max="50000" step="64" value="2048" class="num-in w76">
+                        </label>
+                        <label
+                            title="Misura i pixel veri di tutte le animazioni dell'unità (anche le più lunghe o larghe: scie, attacchi, bagliori), inquadra esattamente quello spazio, uguale per tutte le animazioni, e ingrandisce a numero intero: il personaggio riempie il video, i pixel restano nitidi e niente viene tagliato. Con «WebP compatto» l'area è quella della sola animazione scelta.">
+                            <input type="checkbox" id="webpZoom" checked> Zoom automatico sul personaggio
+                        </label>
+                        <label class="row"
+                            title="Misura in pixel del lato più lungo del WebP (l'ingrandimento è sempre un numero intero: l'uscita si avvicina a questo valore senza superarlo).">
+                            <span class="grow">Lato lungo (px)</span>
+                            <input type="number" id="webpTarget" min="200" max="4096" step="10" value="1080" class="num-in w76">
+                        </label>
+                        <label class="field"
+                            title="«Senza perdita» tiene i colori identici (nessun colore rovinato) ed è la scelta consigliata. Le altre rendono il file più leggero ma possono sporcare i bordi dei pixel.">
+                            <span>Qualità</span>
+                            <select id="webpQuality">
+                                <option value="1" selected>Senza perdita (consigliato)</option>
+                                <option value="0.92">Alta (file più leggero)</option>
+                                <option value="0.8">Media (file leggerissimo)</option>
+                            </select>
+                        </label>
+                    </div>
+                    <button id="downloadWebp" class="primary-btn"
+                        title="WebP animato: colori pieni, trasparenza vera e tempi esatti, un solo giro dell'animazione in ciclo. Si apre su iPhone (Safari), Chrome, Edge e Firefox. Sfondo come lo scegli qui sopra (opacità 0% = trasparente).">
+                        📱 Esporta WebP (animato)
+                    </button>
+                    <span id="webpInfo" class="hint"></span>
+                </div>
+
+                <div class="sec fmt-block" data-fmt-block="gif">
+                    <p class="fmt-desc">GIF animata: si apre ovunque, ma la trasparenza è solo «tutto o niente».</p>
+                    <div class="checks">
+                        <label
+                            title="La GIF si decodifica sull'intera tela a ogni fotogramma: il costo cresce con i pixel (circa 3 ms per megapixel), non con il contenuto. Oltre ~4-6 megapixel a 50 fps rallenta e scatta. Con il limite attivo, se l'area e' piu' grande l'ingrandimento si riduce da solo (stessa inquadratura e stesso CSS, meno pixel). Sotto il limite non cambia niente.">
+                            <input type="checkbox" id="gifLimit" checked> GIF fluida: massimo
+                            <input type="number" id="gifLimitMp" value="3" min="0.5" max="30" step="0.5" class="num-in">
+                            megapixel
+                        </label>
+                    </div>
+                    <button id="downloadGif" class="primary-btn">🎞️ Esporta GIF</button>
+                </div>
+
+                <div class="sec fmt-block" data-fmt-block="video">
+                    <p class="fmt-desc">Vero file video (.webm), registrato in tempo reale: dura un giro
+                        dell'animazione.</p>
+                    <div class="checks">
+                        <label
+                            title="Video WebM con sfondo trasparente (si vede su browser Chrome/Edge/Firefox e in alcuni programmi). Se tolto, usa il colore e l'opacità di sfondo scelti.">
+                            <input type="checkbox" id="videoTransparent" checked> Video: sfondo trasparente
+                        </label>
+                    </div>
                     <button id="downloadVideo" class="primary-btn"
-                        title="Vero file video (.webm), registrato in tempo reale: dura quanto la GIF con i suoi tempi (un solo giro dell'animazione) e la durata è scritta nel file."
-                        style="background: linear-gradient(135deg, #ef4444, #b91c1c);">
-                        🎬 ESPORTA VIDEO (WebM)
-                    </button>
-                    <button id="downloadApng" class="primary-btn"
-                        title="PNG animato con trasparenza vera (ombra e bagliori morbidi). Si apre nei browser e in molti programmi; non e' un video."
-                        style="background: linear-gradient(135deg, #8b5cf6, #6d28d9);">
-                        ✨ ESPORTA APNG (trasparente)
-                    </button>
-                    <button id="downloadZip" class="primary-btn"
-                        title="Un PNG trasparente per ogni frame della timeline (frame esatti del CGS, senza interpolazione), in uno ZIP: da importare in programmi di montaggio o motori di gioco."
-                        style="background: linear-gradient(135deg, #f59e0b, #d97706);">
-                        🗂️ ESPORTA PNG (ZIP)
+                        title="Vero file video (.webm), registrato in tempo reale: dura quanto la GIF con i suoi tempi (un solo giro dell'animazione) e la durata è scritta nel file.">
+                        🎬 Esporta video (WebM)
                     </button>
                 </div>
-            </div>
+
+                <div class="sec fmt-block" data-fmt-block="apng">
+                    <p class="fmt-desc">PNG animato con trasparenza vera (ombra e bagliori morbidi). Non è un video.</p>
+                    <button id="downloadApng" class="primary-btn"
+                        title="PNG animato con trasparenza vera (ombra e bagliori morbidi). Si apre nei browser e in molti programmi; non e' un video.">
+                        ✨ Esporta APNG (trasparente)
+                    </button>
+                </div>
+
+                <div class="sec fmt-block" data-fmt-block="zip">
+                    <p class="fmt-desc">Un PNG trasparente per ogni frame (frame esatti del CGS), tutti in uno ZIP.</p>
+                    <button id="downloadZip" class="primary-btn"
+                        title="Un PNG trasparente per ogni frame della timeline (frame esatti del CGS, senza interpolazione), in uno ZIP: da importare in programmi di montaggio o motori di gioco.">
+                        🗂️ Esporta PNG (ZIP)
+                    </button>
+                </div>
+
+                <div class="sec fmt-block" data-fmt-block="frame">
+                    <p class="fmt-desc">Salva solo il fotogramma che vedi adesso sulla tela, come immagine PNG.</p>
+                    <button id="downloadImage" class="primary-btn">🖼️ Salva il frame con nome…</button>
+                </div>
+
+                <button id="viewFrames" class="secondary-btn wide"
+                    title="Anteprima di come verrà esportato: guardi l'animazione che finisce davvero in GIF, APNG e video (stesso calcolo dell'esportazione, stessi tempi) oppure scorri i frame uno per uno su scacchiera; segna quelli con pezzi semitrasparenti o vuoti.">
+                    👁 Anteprima di come esporta
+                </button>
+
+                <!-- impostazioni comuni, chiuse finché non servono -->
+                <div class="common" id="exportCommon">
+                    <details class="sec fold gif-controls">
+                        <summary class="sec-h">⏱ Velocità e grandezza</summary>
+                        <div class="select-wrapper">
+                            <label for="gifFps">Fotogrammi al secondo</label>
+                            <select id="gifFps">
+                                <option value="50" selected>50 (molto fluida)</option>
+                                <option value="33.33">33 (regolare)</option>
+                                <option value="25">25 (regolare)</option>
+                            </select>
+                        </div>
+                        <label class="check"
+                            title="Aggiunge i fotogrammi intermedi tra un frame del CGS e il successivo: l'animazione scorre fluida invece che a scatti (es. 10 immagini in 0,8 s). Tolto, l'esportazione ripete esattamente i frame del file. Vale per GIF, APNG e video; il PNG (ZIP) ha sempre i frame esatti.">
+                            <input type="checkbox" id="exportSmooth" checked> Esporta fluido (fotogrammi intermedi)
+                        </label>
+                        <div class="select-wrapper">
+                            <label for="gifScale">Ingrandimento (6× e più per video grandi)</label>
+                            <select id="gifScale">
+                                <option value="view" selected>Come lo zoom dello schermo (consigliato)</option>
+                                <option value="view-half">Metà dello zoom dello schermo (file 4× più leggero)</option>
+                                <option value="locked">Zoom del modello (bloccato)</option>
+                                <option value="1">1×</option>
+                                <option value="2">2×</option>
+                                <option value="3">3×</option>
+                                <option value="4">4×</option>
+                                <option value="6">6×</option>
+                                <option value="8">8×</option>
+                                <option value="10">10×</option>
+                            </select>
+                        </div>
+                    </details>
+
+                    <details class="sec fold gif-controls">
+                        <summary class="sec-h">🎨 Sfondo</summary>
+                        <label class="row"
+                            title="Colore dello sfondo: serve per GIF, video WebM e (se spunti la casella sotto) APNG / PNG. Con la GIF fonde anche bordi morbidi e ombra.">
+                            <span class="grow">Colore</span>
+                            <input type="color" id="gifBg" value="#0f1218">
+                            <span id="bgPreview" title="Anteprima: scacchiera = trasparente"
+                                style="display:inline-block;width:42px;height:20px;border:1px solid #4b5563;border-radius:4px;vertical-align:middle;background-color:#fff;background-image:linear-gradient(45deg,#9ca3af 25%,transparent 25%,transparent 75%,#9ca3af 75%),linear-gradient(45deg,#9ca3af 25%,transparent 25%,transparent 75%,#9ca3af 75%);background-size:10px 10px;background-position:0 0,5px 5px;position:relative;overflow:hidden"><span
+                                    id="bgPreviewFill" style="position:absolute;inset:0;background:#0f1218"></span></span>
+                        </label>
+                        <label class="row"
+                            title="0% = sfondo trasparente, 100% = sfondo pieno. WebM, APNG e PNG hanno la trasparenza vera. La GIF puo' solo 'trasparente o pieno': con i valori intermedi l'opacita' e' simulata con una retinatura a puntini (a 50% un puntino sì e uno no).">
+                            <span>Opacità</span>
+                            <input type="range" id="bgAlpha" min="0" max="100" step="5" value="100" class="grow">
+                            <input type="number" id="bgAlphaNum" min="0" max="100" step="5" value="100" class="num-in">
+                            <span>%</span>
+                        </label>
+                        <label class="field"
+                            title="Con lo sfondo trasparente la GIF non ha mezze trasparenze. 'Solo l'ombra': l'ombra sotto l'unita' e' semitrasparente a puntini (resta leggera come nel WebM) e tutto il resto e' netto. 'TUTTO a puntini': anche le fiamme e gli effetti semitrasparenti sono a puntini (sconsigliato). 'Nessun puntino': tutto o niente (l'ombra diventa una macchia nera piena). Vale solo con lo sfondo a 0%.">
+                            <span>GIF trasparente: semitrasparenze</span>
+                            <select id="gifSoft">
+                                <option value="shadow" selected>Solo l'ombra a puntini (consigliato)</option>
+                                <option value="all">TUTTO a puntini (ombra, fiamme, effetti)</option>
+                                <option value="off">Nessun puntino (tutto o niente)</option>
+                            </select>
+                        </label>
+                        <p class="hint">0% = sfondo trasparente · 100% = sfondo pieno. Vale per <b>GIF</b> e
+                            <b>Video WebM</b> (con «Video: sfondo trasparente» tolto). <b>GIF con solo l'ombra
+                            morbida:</b> opacità <b>0%</b> e «Solo l'ombra a puntini».</p>
+                        <label class="check"
+                            title="APNG e PNG di solito sono trasparenti. Spunta per dar loro lo stesso sfondo (colore + opacità) scelto qui sopra.">
+                            <input type="checkbox" id="bgAll"> Applica lo sfondo anche a APNG / PNG
+                        </label>
+                    </details>
+
+                    <details class="sec fold gif-controls">
+                        <summary class="sec-h">🖼 Inquadratura (area del file)</summary>
+                        <div class="tpl-box"
+                            title="Fissa UNA VOLTA zoom, posizione e area: poi ogni unita' esce con la stessa dimensione, lo stesso zoom e il personaggio nello stesso punto, anche se cambi zoom o sposti la vista.">
+                            <button id="lockTemplate" class="secondary-btn wide">🔒 Blocca come modello per tutte le unità</button>
+                            <label class="row small">Spazio extra attorno al riquadro
+                                <input type="number" id="tplExtra" value="40" min="0" max="300" step="10" class="num-in w60"> %
+                            </label>
+                        </div>
+                        <label class="check"
+                            title="Esporta esattamente quello che vedi nel riquadro scuro, con lo zoom e la posizione di adesso: sposta e zooma finche' il personaggio sta come vuoi. Ha la precedenza sull'area fissa.">
+                            <input type="checkbox" id="areaScreen"> Come lo schermo (stesso zoom e posizione)
+                        </label>
+                        <label class="check"
+                            title="Con 'Come lo schermo' il file e' grande quanto tutto lo schermo (es. 3594x1858 px) anche se il personaggio e' piccolo: il browser fa fatica a riprodurlo e va a scatti. Qui si toglie il vuoto attorno al personaggio: i pixel sono gli stessi, il file e' molto piu' piccolo e leggero. Il CSS qui sotto si aggiorna da solo (cambia per ogni unita').">
+                            <input type="checkbox" id="areaCrop"> Ritaglia intorno al personaggio (file leggero)
+                        </label>
+                        <div class="row">
+                            <button id="anchorFromScreen" class="secondary-btn grow"
+                                title="Prende la posizione X / Y da dove hai messo il personaggio nell'area di lavoro (per esempio al centro).">📍 Posizione = come sullo schermo</button>
+                            <button id="growArea" class="secondary-btn grow"
+                                title="Allarga l'area fissa (mai la restringe) per contenere tutte le animazioni di questa unita' senza tagli. Premilo per ogni unita': l'area diventa quella che le contiene tutte, con i piedi sempre nello stesso punto.">↔️ Allarga per questa unità</button>
+                        </div>
+                        <label class="check"
+                            title="Se un'animazione esce dal riquadro che vedi, l'area si allarga in modo uguale a destra e a sinistra (e sopra e sotto), cosi' non si taglia niente e il personaggio resta dove l'hai messo. Lo zoom e' quello che hai adesso.">
+                            <input type="checkbox" id="areaExtra" checked> + spazio extra se serve (niente tagli)
+                        </label>
+                        <span id="areaInfo" style="font-size:12px;color:#facc15"></span>
+                        <div id="cssBox" class="tpl-box" style="display:none"
+                            title="Se il contenitore ha le proporzioni dell'area di lavoro (position: relative; overflow: hidden) e il video e' position: absolute, questi sono i valori giusti: il personaggio esce grande come qui.">
+                            CSS del video nel tuo progetto
+                            <pre id="cssText" style="margin:6px 0;color:#facc15;white-space:pre-wrap"></pre>
+                            <button id="copyCss" class="secondary-btn">📋 Copia</button>
+                        </div>
+                        <label class="check"
+                            title="Spento: l'area contiene tutte le animazioni dell'unita'. Acceso: usa la dimensione scelta qui sotto, uguale per tutte le unita'; la vedi sullo schermo come rettangolo giallo tratteggiato.">
+                            <input type="checkbox" id="areaFixed"> Area fissa (rettangolo giallo)
+                        </label>
+                        <div class="row small wrap">
+                            <input type="number" id="areaW" value="300" min="16" max="3000" step="10" class="num-in w60" title="Larghezza"> ×
+                            <input type="number" id="areaH" value="300" min="16" max="3000" step="10" class="num-in w60" title="Altezza"> px
+                            <span title="Dove sta il punto di appoggio del personaggio (la croce gialla) dentro l'area, da sinistra: 50% = al centro">X
+                                <input type="number" id="areaX" value="50" min="5" max="95" step="5" class="num-in"> %</span>
+                            <span title="Dove sta il punto di appoggio dall'alto: 50% = al centro, 80% = in basso">Y
+                                <input type="number" id="areaFeet" value="80" min="5" max="95" step="5" class="num-in"> %</span>
+                        </div>
+                    </details>
+                </div>
+            </section>
         </aside>
 
-        <main class="canvas-container">
-            <canvas id="cv"></canvas>
-        </main>
+        <!-- =====================================================
+             BARRA DELL'ANIMAZIONE (in basso, come una timeline)
+             ===================================================== -->
+        <footer class="animbar">
+            <div class="anim-pick" id="animPick" title="Quale animazione guardare (ed esportare)">
+                <!-- i pulsanti si creano da soli dalle voci del menu qui sotto -->
+                <select id="select">
+                    <option value="idle">Idle</option>
+                    <option value="atk">Attack</option>
+                    <option value="move">Move</option>
+                    <option value="all">Completa (idle + move + attack)</option>
+                </select>
+            </div>
+
+            <div class="transport">
+                <button id="prevFrame" class="secondary-btn" title="Frame precedente (←)">⏮</button>
+                <button id="togglePause" class="secondary-btn" title="Pausa / riprendi (Spazio)">⏸ PAUSA</button>
+                <button id="nextFrame" class="secondary-btn" title="Frame successivo (→)">⏭</button>
+                <button id="start" class="primary-btn" title="Avvia (o riavvia) l'animazione con i file caricati">▶ AVVIA</button>
+            </div>
+
+            <div class="timeline-container">
+                <input type="range" id="timeline" min="0" max="0" value="0" title="Trascina per scorrere i frame">
+                <div class="timeline-header">
+                    <label>Frame</label>
+                    <span id="frameCounter">0 / 0</span>
+                </div>
+            </div>
+
+            <div class="viewctl">
+                <span id="zoomLabel">Zoom</span>
+                <button id="resetView" class="secondary-btn" title="Riporta zoom e posizione ai valori iniziali (0)">🎯 Reset vista</button>
+            </div>
+        </footer>
+
+        <div class="statusbar" id="statusbar">
+            <span id="statusMsg" title="Ultimo messaggio: clicca per aprire il pannello giusto">Pronto. Carica un'unità per iniziare.</span>
+            <span class="status-right" id="statusRight"></span>
+        </div>
+    </div>
+
+    <!-- guida e scorciatoie -->
+    <div id="helpOverlay" class="site-overlay" style="display:none">
+        <div class="site-card help-card">
+            <div class="site-head">
+                <b id="helpTitle">❓ Come si usa</b>
+                <span style="flex:1"></span>
+                <button type="button" id="helpClose" class="secondary-btn">✖ Chiudi</button>
+            </div>
+            <div class="site-report" id="helpBody"></div>
+        </div>
     </div>
 
     <div id="siteOverlay" class="site-overlay" style="display:none">
@@ -728,6 +925,7 @@
             </div>
         </div>
     </div>
+    <script src="ui.js" defer></script>
     <script type="module" src="main.js"></script>
 </body>
 

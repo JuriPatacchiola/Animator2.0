@@ -697,7 +697,7 @@ function eraserRefresh() {
 
         if (fr) lines.push(`Fotogramma ${fr.n} / ${fr.of} (riga ${fr.id} del file)${here ? ` · ${here} pixel cancellati qui` : ''}`);
 
-        if (eraserRunning()) lines.push('⏸ Metti in pausa per cancellare (qui sotto il pulsante PAUSA).');
+        if (eraserRunning()) lines.push('⏸ Metti in pausa per cancellare (pulsante PAUSA nella barra in basso, oppure tasto Spazio).');
 
         if (Renderer.scale < 1) lines.push(`🔍 Zoom ${Math.round(Renderer.scale * 100)}%: ingrandisci con la rotella per colpire pixel precisi.`);
 
