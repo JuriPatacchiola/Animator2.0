@@ -41,7 +41,19 @@
     const TAB_NAMES = tabs.map(t => t.dataset.tab);
     let currentTab = '';
 
-    function showTab(name) {
+    // telefono / tablet in verticale: i pannelli stanno sotto la tela e si chiudono
+    const mobileMq = window.matchMedia('(max-width: 820px)');
+    const isMobile = () => mobileMq.matches;
+    const dock = $('#dock');
+
+    function setCollapsed(c) {
+        dock.classList.toggle('collapsed', !!c);
+    }
+
+    mobileMq.addEventListener('change', () => setCollapsed(isMobile()));
+
+    function showTab(name, opts = {}) {
+        if (isMobile() && !opts.keepCollapsed) setCollapsed(false);
         if (!TAB_NAMES.includes(name)) name = 'file';
         currentTab = name;
         tabs.forEach(t => t.classList.toggle('on', t.dataset.tab === name));
@@ -90,9 +102,22 @@
     const menus = $$('.menu');
     let openMenu = null;
 
+    const menusEl = $('#menus');
+    const backdrop = $('#menuBackdrop');
+
+    const drawerOpen = () => menusEl.classList.contains('open');
+
+    // telefono: tutti i menu uno sotto l'altro in un cassetto (☰)
+    function setDrawer(open) {
+        menusEl.classList.toggle('open', open);
+        backdrop.classList.toggle('open', open);
+        if (open) menus.forEach(refreshMenu);
+    }
+
     function closeMenus() {
         menus.forEach(m => m.classList.remove('open'));
         openMenu = null;
+        if (drawerOpen()) setDrawer(false);
     }
 
     function refreshMenu(m) {
@@ -113,6 +138,7 @@
         const b = $('.menu-btn', m);
         b.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (drawerOpen()) return;   // nel cassetto i titoli non si aprono e chiudono
             if (m.classList.contains('open')) closeMenus(); else openOne(m);
         });
         // come nei programmi: con un menu aperto basta passare sugli altri
@@ -133,6 +159,15 @@
         }
 
         if (el.tagName === 'A') e.preventDefault();
+
+        if (el.dataset.fn === 'drawer') { setDrawer(!drawerOpen()); return; }
+
+        // telefono: toccare la scheda già aperta chiude il pannello (la tela torna grande)
+        if (el.classList.contains('dock-tab') && isMobile() && el.dataset.tab === currentTab && !dock.classList.contains('collapsed')) {
+            setCollapsed(true);
+            closeMenus();
+            return;
+        }
 
         if (el.dataset.tool === 'hand') handTool();
         if (el.dataset.click) fire(el.dataset.click);
@@ -342,7 +377,7 @@
     }
 
     window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && openMenu) { closeMenus(); return; }
+        if (e.key === 'Escape' && (openMenu || drawerOpen())) { closeMenus(); return; }
         if (e.defaultPrevented || overlayOpen() || typing()) return;
 
         const ctrl = e.ctrlKey || e.metaKey;
@@ -395,9 +430,11 @@
         </ol>
         <h4>Dove trovo le cose</h4>
         <ul>
-          <li><b>In alto</b>: i menu con tutti i comandi e i 3 passi (clic per andare al pannello giusto).</li>
-          <li><b>A sinistra</b>: gli strumenti che lavorano sulla tela (mano, gomma, piedi, logo).</li>
-          <li><b>A destra</b>: i pannelli Carica · APNG · Animazione · Gomma · Esporta (tasti 1-5).</li>
+          <li><b>In alto</b>: i menu con tutti i comandi (sul telefono dietro ☰) e i 3 passi (clic per andare al pannello giusto).</li>
+          <li><b>A sinistra</b> (sul telefono: sopra la tela): gli strumenti che lavorano sulla tela (mano, gomma, piedi, logo).</li>
+          <li><b>A destra</b> (sul telefono: in fondo): i pannelli Carica · APNG · Animazione · Gomma · Esporta (tasti 1-5).
+              Sul telefono tocca di nuovo la scheda aperta per chiudere il pannello e vedere la tela più grande.</li>
+          <li><b>Con le dita</b>: un dito sposta la vista (o usa lo strumento acceso), due dita fanno lo zoom.</li>
           <li><b>In basso</b>: quale animazione guardare, riproduzione e timeline; sotto, l'ultimo messaggio
               (clic per aprire il pannello che l'ha scritto). Un pallino arancione su una scheda = messaggio nuovo lì.</li>
           <li>Passa il mouse su un pulsante per la spiegazione completa.</li>
@@ -435,9 +472,84 @@
     // ------------------------------------------------------------
     // AVVIO
     // ------------------------------------------------------------
+    // ------------------------------------------------------------
+    // LA TELA CAMBIA MISURA (pannello aperto/chiuso, telefono girato...)
+    // il disegno si ricalcola sulla nuova misura
+    // ------------------------------------------------------------
+    const stage = $('#stage');
+    let rzFrame = 0;
+
+    if (window.ResizeObserver && stage) {
+        new ResizeObserver(() => {
+            cancelAnimationFrame(rzFrame);
+            rzFrame = requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+        }).observe(stage);
+    }
+
+    // ------------------------------------------------------------
+    // DITA NELL'EDITOR «COSTRUISCI CGG»: un dito = come il tasto sinistro,
+    // due dita = zoom (come la rotella)
+    // ------------------------------------------------------------
+    function touchAsMouse(cv) {
+        if (!cv) return;
+        let last = null;
+        let pinch = 0;
+        let mode = null;
+
+        const fake = (type, p) => cv.dispatchEvent(new MouseEvent(type, {
+            bubbles: true, cancelable: true, view: window,
+            clientX: p.clientX, clientY: p.clientY, button: 0, buttons: type === 'mouseup' ? 0 : 1
+        }));
+        const dist = (ts) => Math.hypot(ts[1].clientX - ts[0].clientX, ts[1].clientY - ts[0].clientY) || 1;
+        const mid = (ts) => ({ clientX: (ts[0].clientX + ts[1].clientX) / 2, clientY: (ts[0].clientY + ts[1].clientY) / 2 });
+
+        cv.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (e.touches.length >= 2) {
+                if (mode === 'drag' && last) fake('mouseup', last);
+                mode = 'pinch';
+                pinch = dist(e.touches);
+                return;
+            }
+            last = { clientX: e.touches[0].clientX, clientY: e.touches[0].clientY };
+            mode = 'drag';
+            fake('mousedown', last);
+        }, { passive: false });
+
+        cv.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (mode === 'pinch' && e.touches.length >= 2) {
+                const d = dist(e.touches);
+                if (Math.abs(Math.log(d / pinch)) > 0.12) {
+                    const m = mid(e.touches);
+                    cv.dispatchEvent(new WheelEvent('wheel', {
+                        bubbles: true, cancelable: true, clientX: m.clientX, clientY: m.clientY, deltaY: d > pinch ? -100 : 100
+                    }));
+                    pinch = d;
+                }
+                return;
+            }
+            if (mode !== 'drag' || e.touches.length !== 1) return;
+            last = { clientX: e.touches[0].clientX, clientY: e.touches[0].clientY };
+            fake('mousemove', last);
+        }, { passive: false });
+
+        const end = (e) => {
+            if (mode === 'drag' && last) fake('mouseup', last);
+            if (!e.touches.length) mode = null;
+            else if (mode === 'pinch' && e.touches.length === 1) mode = 'wait';
+        };
+
+        cv.addEventListener('touchend', end);
+        cv.addEventListener('touchcancel', end);
+    }
+
+    touchAsMouse($('#asmCanvas'));
+
     buildPick();
     showFmt(store.get('fmt', 'site'));
-    showTab(store.get('tab', 'file'));
+    showTab(store.get('tab', 'file'), { keepCollapsed: true });
+    setCollapsed(isMobile());
     tick();
     setInterval(tick, 250);
 })();

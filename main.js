@@ -541,6 +541,149 @@ window.addEventListener(
 
 
 // ============================================================
+// TOCCO (telefono e tablet)
+//
+// Un dito: sposta la vista. Con la gomma o con «Segna i piedi» /
+// «Togli il logo» accesi, il dito fa quello che fa il tasto sinistro
+// del mouse (gli strumenti ricevono gli stessi eventi del mouse).
+// Due dita: zoom e spostamento insieme, come con le foto; il punto
+// tra le dita resta fermo sotto le dita.
+// ============================================================
+
+{
+    const cv = Renderer.canvas;
+
+    let touchMode = null;    // 'pan' | 'tool' | 'pinch'
+    let touchLast = null;    // ultimo punto del dito
+    let touchPinch = null;   // { dist, mx, my } delle due dita
+
+    const touchTool = () => Eraser.on || !!apngPick.mode;
+
+    const fakeMouse = (type, p) => {
+        cv.dispatchEvent(new MouseEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            view: window,
+            clientX: p.clientX,
+            clientY: p.clientY,
+            button: 0,
+            buttons: type === 'mouseup' ? 0 : 1
+        }));
+    };
+
+    const touchPoint = (t) => ({ clientX: t.clientX, clientY: t.clientY });
+
+    const pinchOf = (ts) => ({
+        dist: Math.max(1, Math.hypot(ts[1].clientX - ts[0].clientX, ts[1].clientY - ts[0].clientY)),
+        mx: (ts[0].clientX + ts[1].clientX) / 2,
+        my: (ts[0].clientY + ts[1].clientY) / 2
+    });
+
+    cv.addEventListener('touchstart', (ev) => {
+
+        ev.preventDefault();
+
+        if (ev.touches.length >= 2) {
+
+            // il secondo dito interrompe il tratto della gomma
+            if (touchMode === 'tool' && touchLast) fakeMouse('mouseup', touchLast);
+
+            touchMode = 'pinch';
+            touchPinch = pinchOf(ev.touches);
+
+            return;
+        }
+
+        touchLast = touchPoint(ev.touches[0]);
+
+        if (touchTool()) {
+
+            touchMode = 'tool';
+
+            fakeMouse('mousedown', touchLast);
+
+        } else {
+
+            touchMode = 'pan';
+        }
+
+    }, { passive: false });
+
+    cv.addEventListener('touchmove', (ev) => {
+
+        ev.preventDefault();
+
+        if (touchMode === 'pinch' && ev.touches.length >= 2 && touchPinch) {
+
+            const p = pinchOf(ev.touches);
+            const r = cv.getBoundingClientRect();
+
+            const s0 = ZOOM_LEVEL;
+            const s1 = Math.max(0.02, Math.min(40, s0 * p.dist / touchPinch.dist));
+
+            // punto del disegno che stava tra le dita
+            const wx = (touchPinch.mx - r.left - r.width / 2 - Renderer.offsetX) / s0;
+            const wy = (touchPinch.my - r.top - r.height / 2 - Renderer.offsetY) / s0;
+
+            ZOOM_LEVEL = s1;
+            Renderer.scale = s1;
+
+            Renderer.offsetX = p.mx - r.left - r.width / 2 - wx * s1;
+            Renderer.offsetY = p.my - r.top - r.height / 2 - wy * s1;
+
+            touchPinch = p;
+
+            saveView();
+            renderCurrentFrame();
+
+            return;
+        }
+
+        if (ev.touches.length !== 1 || !touchLast) return;
+
+        const p = touchPoint(ev.touches[0]);
+
+        if (touchMode === 'tool') {
+
+            fakeMouse('mousemove', p);
+
+        } else if (touchMode === 'pan') {
+
+            Renderer.offsetX += p.clientX - touchLast.clientX;
+            Renderer.offsetY += p.clientY - touchLast.clientY;
+
+            saveView();
+            renderCurrentFrame();
+        }
+
+        touchLast = p;
+
+    }, { passive: false });
+
+    const touchEnd = (ev) => {
+
+        if (touchMode === 'tool' && touchLast) fakeMouse('mouseup', touchLast);
+
+        if (ev.touches.length === 1) {
+
+            // da due dita a una: si continua a spostare, senza salti
+            touchMode = 'pan';
+            touchLast = touchPoint(ev.touches[0]);
+
+        } else if (ev.touches.length === 0) {
+
+            touchMode = null;
+            touchLast = null;
+            touchPinch = null;
+        }
+    };
+
+    cv.addEventListener('touchend', touchEnd);
+    cv.addEventListener('touchcancel', touchEnd);
+}
+
+
+// ============================================================
 // GOMMA (cancella pixel)
 //
 // Pennello sull'anteprima. Le cancellazioni sono maschere (vedi eraser.js):

@@ -15,6 +15,7 @@
              BARRA DEI MENU (come Photoshop: File, Modifica, ...)
              ===================================================== -->
         <header class="menubar">
+            <button type="button" class="menu-toggle" id="menuToggle" data-fn="drawer" title="Menu" aria-label="Apri il menu">☰</button>
             <div class="brand" title="2D Animator Pro">
                 <img src="assets/img-logo/logo.png" alt="Animator 2D Pro">
             </div>
@@ -117,6 +118,9 @@
             </div>
         </header>
 
+        <!-- sul telefono: velo scuro dietro il menu aperto -->
+        <div class="menu-backdrop" id="menuBackdrop"></div>
+
         <!-- =====================================================
              STRUMENTI (colonna di icone a sinistra)
              ===================================================== -->
@@ -141,7 +145,7 @@
         <div class="empty-hint" id="emptyHint">
             <div class="empty-card">
                 <div class="empty-icon">📥</div>
-                <h2>Trascina qui i file dell'unità</h2>
+                <h2><span class="only-desk">Trascina qui i file dell'unità</span><span class="only-touch">Carica i file dell'unità</span></h2>
                 <p>PNG, CGG e i CGS di idle, atk e move, tutti insieme. Va bene anche una cartella .sam o gli APNG.</p>
                 <div class="empty-actions">
                     <button type="button" class="btn accent" data-click="#multiFiles">📥 Scegli i file…</button>
@@ -151,7 +155,7 @@
                 <ol class="empty-steps">
                     <li><b>Carica</b> i file (qui o dal menu File)</li>
                     <li><b>Scegli</b> Idle, Attack o Move nella barra in basso</li>
-                    <li><b>Esporta</b> dal pannello Esporta a destra</li>
+                    <li><b>Esporta</b> dal pannello 📤 Esporta</li>
                 </ol>
             </div>
         </div>

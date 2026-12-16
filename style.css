@@ -63,6 +63,8 @@ a {
     display: grid;
     width: 100vw;
     height: 100vh;
+    height: 100dvh;
+    /* sul telefono conta solo lo spazio visibile, senza la barra del browser */
     grid-template-columns: 48px minmax(0, 1fr) 348px;
     grid-template-rows: 40px minmax(0, 1fr) auto 26px;
     grid-template-areas:
@@ -340,6 +342,8 @@ canvas {
     image-rendering: pixelated;
     image-rendering: crisp-edges;
     cursor: grab;
+    /* le dita spostano e zoomano la tela, non la pagina */
+    touch-action: none;
 }
 
 canvas:active {
@@ -1218,35 +1222,6 @@ kbd {
     width: 1%;
 }
 
-/* schermi stretti: pannello un po' piu' piccolo */
-@media (max-width: 1280px) {
-    .app {
-        grid-template-columns: 44px minmax(0, 1fr) 310px;
-    }
-
-    .workflow button span,
-    .workflow>span {
-        display: none;
-    }
-
-    .viewctl #zoomLabel {
-        display: none;
-    }
-}
-
-@media (max-width: 1100px) {
-    .animbar {
-        flex-wrap: wrap;
-        gap: 8px;
-    }
-
-    .timeline-container {
-        order: 5;
-        flex-basis: 100%;
-    }
-}
-
-
 /* ---------- editor di assemblaggio ---------- */
 .asm-overlay {
     position: fixed;
@@ -1755,4 +1730,553 @@ body.drag-over::after {
     align-items: stretch;
     color: var(--muted);
     cursor: default;
+}
+
+
+/* ============================================================
+   RESPONSIVE: PC piccoli, tablet e telefoni
+   ------------------------------------------------------------
+   > 1280 px   PC: tutto come sopra
+   ≤ 1280 px   pannello un po' più stretto, i 3 passi solo con il numero
+   ≤ 1100 px   la timeline va su una riga sua
+   ≤ 820 px    tablet in verticale e telefoni:
+               ☰ menu a scomparsa, strumenti sopra la tela,
+               pannelli sotto (si aprono e chiudono toccando la scheda)
+   ≤ 480 px    telefoni stretti: pulsanti più compatti
+   ============================================================ */
+
+/* pezzi che esistono solo sul telefono */
+.menu-toggle,
+.menu-backdrop {
+    display: none;
+}
+
+/* testo per chi usa il mouse / per chi usa le dita */
+@media (hover: none) {
+    .only-desk {
+        display: none;
+    }
+}
+
+@media (hover: hover) {
+    .only-touch {
+        display: none;
+    }
+}
+
+/* ---------- PC piccoli ---------- */
+@media (max-width: 1280px) {
+    .app {
+        grid-template-columns: 44px minmax(0, 1fr) 310px;
+    }
+
+    .workflow>span {
+        display: none;
+    }
+
+    .workflow button {
+        font-size: 0;
+        gap: 0;
+        padding: 3px;
+    }
+
+    .workflow button b {
+        font-size: 11px;
+    }
+
+    .workflow {
+        gap: 6px;
+    }
+
+    .viewctl #zoomLabel {
+        display: none;
+    }
+}
+
+@media (max-width: 1100px) {
+    .app {
+        grid-template-columns: 44px minmax(0, 1fr) 290px;
+    }
+
+    .animbar {
+        flex-wrap: wrap;
+        gap: 6px 8px;
+    }
+
+    #togglePause {
+        min-width: 0;
+    }
+
+    /* seconda riga: timeline + Reset vista */
+    .timeline-container {
+        order: 5;
+        flex: 1 1 260px;
+    }
+
+    .viewctl {
+        order: 6;
+    }
+}
+
+/* telefono in orizzontale: pannello più stretto */
+@media (max-height: 560px) and (min-width: 821px) and (max-width: 1100px) {
+    .app {
+        grid-template-columns: 44px minmax(0, 1fr) 270px;
+    }
+
+    .anim-pick button {
+        padding: 5px 8px;
+    }
+
+    .transport .secondary-btn,
+    .transport .primary-btn {
+        padding: 6px 9px;
+    }
+}
+
+/* ---------- schermi bassi (PC piccoli, telefono in orizzontale) ---------- */
+@media (max-height: 560px) and (min-width: 821px) {
+    .app {
+        grid-template-rows: 36px minmax(0, 1fr) auto 0;
+    }
+
+    .statusbar {
+        display: none;
+    }
+
+    .brand img {
+        height: 18px;
+    }
+
+    .page-head p,
+    .empty-card p,
+    .empty-steps {
+        display: none;
+    }
+
+    .animbar {
+        padding: 4px 10px;
+    }
+
+    .viewctl {
+        order: 3;
+    }
+
+    .timeline-container {
+        flex: 1 1 140px;
+    }
+
+    #resetView {
+        font-size: 0;
+        padding: 6px 9px;
+    }
+
+    #resetView::before {
+        content: "🎯";
+        font-size: 14px;
+    }
+
+    .empty-card {
+        padding: 14px;
+    }
+
+    .empty-icon {
+        display: none;
+    }
+}
+
+/* ---------- tablet in verticale e telefoni ---------- */
+@media (max-width: 820px) {
+    .app {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: 46px minmax(0, 1fr) auto auto 22px;
+        grid-template-areas:
+            "menu"
+            "stage"
+            "anim"
+            "dock"
+            "status";
+    }
+
+    /* barra in alto: ☰ + logo + i 3 passi */
+    .menubar {
+        padding: 0 8px;
+        gap: 6px;
+    }
+
+    .menu-toggle {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 34px;
+        flex: none;
+        font-size: 18px;
+        color: #fff;
+        background: var(--bg3);
+        border: 1px solid var(--line2);
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+    .brand {
+        height: 30px;
+        padding: 3px 8px;
+        margin-right: 0;
+    }
+
+    .brand img {
+        height: 20px;
+    }
+
+    .workflow button b {
+        width: 26px;
+        height: 26px;
+        font-size: 12px;
+    }
+
+    /* il menu diventa un cassetto che esce da sinistra */
+    .menus {
+        display: none;
+    }
+
+    .menus.open {
+        display: flex;
+        flex-direction: column;
+        position: fixed;
+        top: 46px;
+        left: 0;
+        bottom: 0;
+        width: min(340px, 88vw);
+        height: auto;
+        padding: 6px 8px 20px;
+        overflow-y: auto;
+        background: var(--bg1);
+        border-right: 1px solid var(--line2);
+        box-shadow: 12px 0 40px rgba(0, 0, 0, .55);
+        z-index: 45;
+    }
+
+    .menus.open .menu {
+        display: block;
+    }
+
+    .menus.open .menu-btn {
+        display: block;
+        width: 100%;
+        margin: 10px 0 2px;
+        padding: 4px 8px;
+        text-align: left;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .8px;
+        color: var(--dim);
+        background: none;
+        pointer-events: none;
+    }
+
+    .menus.open .menu-pop {
+        display: block;
+        position: static;
+        min-width: 0;
+        padding: 0;
+        background: none;
+        border: none;
+        box-shadow: none;
+    }
+
+    .menu-backdrop.open {
+        display: block;
+        position: fixed;
+        inset: 46px 0 0 0;
+        background: rgba(0, 0, 0, .55);
+        z-index: 44;
+    }
+
+    /* strumenti: una barretta sopra la tela */
+    .toolbar {
+        grid-area: stage;
+        align-self: start;
+        justify-self: center;
+        flex-direction: row;
+        gap: 2px;
+        margin-top: 8px;
+        padding: 3px 5px;
+        background: rgba(28, 30, 35, .94);
+        border: 1px solid var(--line2);
+        border-radius: 12px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
+        z-index: 6;
+    }
+
+    .tool-sep {
+        width: 0;
+        height: 22px;
+        margin: 0 3px;
+        border-top: none;
+        border-left: 1px solid var(--line2);
+    }
+
+    /* tela vuota: riquadro più piccolo, sotto la barretta degli strumenti */
+    .empty-hint {
+        padding: 60px 12px 12px;
+        align-items: flex-start;
+        overflow-y: auto;
+    }
+
+    .empty-card {
+        padding: 18px 16px 16px;
+    }
+
+    .empty-icon {
+        font-size: 30px;
+    }
+
+    .empty-card h2 {
+        font-size: 17px;
+    }
+
+    .empty-card p {
+        margin-bottom: 12px;
+    }
+
+    .empty-actions .btn {
+        flex: 1 1 100%;
+    }
+
+    .empty-steps {
+        display: none;
+    }
+
+    /* barra dell'animazione su più righe */
+    .animbar {
+        flex-wrap: wrap;
+        gap: 6px 8px;
+        padding: 6px 8px;
+        border-top: 1px solid var(--line);
+    }
+
+    .anim-pick {
+        flex: 1 1 100%;
+        overflow-x: auto;
+    }
+
+    .anim-pick button {
+        flex: 1;
+        padding: 7px 6px;
+    }
+
+    .transport {
+        flex: 1;
+    }
+
+    #togglePause {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .viewctl {
+        flex: none;
+        order: 3;
+    }
+
+    .timeline-container {
+        order: 5;
+        flex: 1 1 100%;
+    }
+
+    /* pannelli: le schede stanno in fondo, il pannello si apre sopra */
+    .dock {
+        grid-area: dock;
+        flex-direction: column-reverse;
+        max-height: 50vh;
+        max-height: 50dvh;
+        border-left: none;
+        border-top: 1px solid var(--line);
+    }
+
+    .dock-tabs {
+        border-bottom: none;
+        border-top: 1px solid var(--line);
+    }
+
+    .dock-tab {
+        border-bottom: none;
+        border-top: 2px solid transparent;
+        padding: 6px 2px 7px;
+    }
+
+    .dock-tab.on {
+        border-top-color: var(--c);
+    }
+
+    .dock-page {
+        padding: 10px;
+    }
+
+    /* pannello chiuso: si vedono solo le schede e la tela è più grande */
+    .dock.collapsed .dock-page {
+        display: none !important;
+    }
+
+    .dock.collapsed .dock-tab.on {
+        border-top-color: transparent;
+        background: none;
+    }
+
+    .statusbar {
+        padding: 0 8px;
+        font-size: 11px;
+    }
+
+    .status-right {
+        display: none;
+    }
+
+    /* finestre che si aprono sopra (Costruisci CGG, anteprima, controlli) */
+    .asm-overlay {
+        overflow-y: auto;
+    }
+
+    .asm-body {
+        flex: none;
+        flex-direction: column;
+    }
+
+    .asm-left {
+        width: auto;
+        height: 42vh;
+        border-right: none;
+        border-bottom: 1px solid #2e3340;
+    }
+
+    .asm-center {
+        flex: none;
+        height: 58vh;
+    }
+
+    .asm-right {
+        width: auto;
+        overflow: visible;
+        border-left: none;
+        border-top: 1px solid #2e3340;
+    }
+
+    .fv-grid {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    }
+
+    .fv-bigbar {
+        flex-wrap: wrap;
+    }
+
+    .site-overlay {
+        padding: 8px;
+    }
+
+    .site-card {
+        max-height: 96vh;
+        max-height: 96dvh;
+    }
+}
+
+/* telefoni bassi: il pannello aperto lascia più spazio alla tela */
+@media (max-width: 820px) and (max-height: 720px) {
+    .dock {
+        max-height: 42vh;
+        max-height: 42dvh;
+    }
+
+    .page-head p {
+        display: none;
+    }
+}
+
+/* ---------- telefoni stretti ---------- */
+@media (max-width: 480px) {
+    .brand {
+        padding: 3px 6px;
+    }
+
+    .brand img {
+        height: 17px;
+    }
+
+    .dock-tab span {
+        font-size: 10px;
+    }
+
+    .anim-pick button {
+        font-size: 12px;
+        padding: 7px 3px;
+    }
+
+    .transport .secondary-btn {
+        padding: 7px 8px;
+    }
+
+    .transport .primary-btn {
+        padding: 8px 10px;
+    }
+
+    /* «Reset vista» diventa solo il bersaglio */
+    #resetView {
+        font-size: 0;
+        padding: 6px 9px;
+    }
+
+    #resetView::before {
+        content: "🎯";
+        font-size: 15px;
+    }
+
+    .fmt-picker {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+    }
+
+    .file-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ---------- con le dita: pulsanti più facili da toccare ---------- */
+@media (pointer: coarse) {
+    .menu-pop button {
+        padding: 11px 10px;
+    }
+
+    .menu-pop button kbd {
+        display: none;
+    }
+
+    .tool {
+        width: 42px;
+        height: 42px;
+    }
+
+    .secondary-btn {
+        padding: 9px 12px;
+    }
+
+    .custom-file-upload {
+        padding: 11px 12px;
+    }
+
+    input[type="checkbox"] {
+        width: 19px;
+        height: 19px;
+    }
+
+    .checks {
+        gap: 10px;
+    }
+
+    .dock-tab i {
+        font-size: 18px;
+    }
+
+    .asm-center canvas {
+        touch-action: none;
+    }
 }
